@@ -474,6 +474,7 @@ describe('Manifest', () => {
       );
       expect(manifest['labels']).to.deep.equal(['custom: pending']);
       expect(manifest['releaseLabels']).to.deep.equal(['custom: tagged']);
+      expect(manifest['snoozeLabel']).to.equal('custom: snooze');
     });
     it('should read extra labels from manifest', async () => {
       const getFileContentsStub = sandbox.stub(
@@ -4850,6 +4851,95 @@ describe('Manifest', () => {
       const pullRequestNumbers = await manifest.createPullRequests();
       expect(pullRequestNumbers).lengthOf(1);
       sinon.assert.calledOnce(removeLabelsStub);
+    });
+
+    it('reopens snoozed, closed pull request using a custom snooze label', async function () {
+      sandbox
+        .stub(github, 'getFileContentsOnBranch')
+        .withArgs('README.md', 'main')
+        .resolves(buildGitHubFileRaw('some-content'));
+      stubSuggesterWithSnapshot(sandbox, this.test!.fullTitle());
+      mockPullRequests(
+        github,
+        [],
+        [],
+        [
+          {
+            number: 22,
+            title: 'pr title1',
+            body: new PullRequestBody([]).toString(),
+            headBranchName: 'release-please/branches/main',
+            baseBranchName: 'main',
+            labels: ['autorelease: pending', 'custom: snooze'],
+            files: [],
+          },
+        ]
+      );
+      sandbox
+        .stub(github, 'updatePullRequest')
+        .withArgs(22, sinon.match.any, sinon.match.any, sinon.match.any)
+        .resolves({
+          number: 22,
+          title: 'pr title1',
+          body: 'pr body1',
+          headBranchName: 'release-please/branches/main',
+          baseBranchName: 'main',
+          labels: [],
+          files: [],
+        });
+      const manifest = new Manifest(
+        github,
+        'main',
+        {
+          'path/a': {
+            releaseType: 'node',
+            component: 'pkg1',
+          },
+          'path/b': {
+            releaseType: 'node',
+            component: 'pkg2',
+          },
+        },
+        {
+          'path/a': Version.parse('1.0.0'),
+          'path/b': Version.parse('0.2.3'),
+        },
+        {
+          separatePullRequests: true,
+          plugins: ['node-workspace'],
+          snoozeLabel: 'custom: snooze',
+        }
+      );
+      sandbox.stub(manifest, 'buildPullRequests').resolves([
+        {
+          title: PullRequestTitle.ofTargetBranch('main'),
+          body: new PullRequestBody([
+            {
+              notes: 'Some release notes',
+            },
+          ]),
+          updates: [
+            {
+              path: 'README.md',
+              createIfMissing: false,
+              updater: new RawContent('some raw content'),
+            },
+          ],
+          labels: [],
+          headRefName: 'release-please/branches/main',
+          draft: false,
+        },
+      ]);
+      const removeLabelsStub = sandbox
+        .stub(github, 'removeIssueLabels')
+        .resolves();
+      const pullRequestNumbers = await manifest.createPullRequests();
+      expect(pullRequestNumbers).lengthOf(1);
+      sinon.assert.calledOnceWithExactly(
+        removeLabelsStub,
+        ['custom: snooze'],
+        22
+      );
     });
 
     it('ignores snoozed, closed pull request if there are no changes', async () => {

@@ -94,6 +94,7 @@ interface ReleaseArgs {
   prerelease?: boolean;
   releaseLabel?: string;
   snapshotLabel?: string;
+  snoozeLabel?: string;
   label?: string;
 }
 
@@ -252,6 +253,12 @@ function releaseOptions(yargs: yargs.Argv): yargs.Argv {
       describe:
         'set a java snapshot pull request label other than "autorelease: snapshot"',
       default: 'autorelease: snapshot',
+      type: 'string',
+    })
+    .option('snooze-label', {
+      describe:
+        'set the label used to snooze a closed release pull request other than "autorelease: snooze"',
+      default: 'autorelease: snooze',
       type: 'string',
     });
 }
@@ -938,6 +945,9 @@ function extractManifestOptions(
   }
   if ('snapshotLabel' in argv && argv.snapshotLabel) {
     manifestOptions.snapshotLabels = argv.snapshotLabel.split(',');
+  }
+  if ('snoozeLabel' in argv && argv.snoozeLabel) {
+    manifestOptions.snoozeLabel = argv.snoozeLabel;
   }
   if ('signoff' in argv && argv.signoff) {
     manifestOptions.signoff = argv.signoff;
