@@ -4,6 +4,21 @@
 
 [1]: https://www.npmjs.com/package/release-please?activeTab=versions
 
+## [17.12.0](https://github.com/googleapis/release-please/compare/v17.11.2...v17.12.0) (2026-12-02)
+
+
+### Features
+
+* add make-latest option to control the GitHub latest release ([#2973](https://github.com/googleapis/release-please/issues/2973)) ([7b0c033](https://github.com/googleapis/release-please/commit/7b0c033f274ef7b1b854315b37f81546e22b38f5)), refs [#2317](https://github.com/googleapis/release-please/issues/2317)
+
+
+### Bug Fixes
+
+* allow prerelease-type and other root options in config schema ([#2916](https://github.com/googleapis/release-please/issues/2916)) ([fa67225](https://github.com/googleapis/release-please/commit/fa67225b42d8133331a1b48e89640b60e9ca6a23)), refs [#2814](https://github.com/googleapis/release-please/issues/2814)
+* commit author missing when using `--include-commit-authors` ([#2911](https://github.com/googleapis/release-please/issues/2911)) ([c589293](https://github.com/googleapis/release-please/commit/c589293ca38aee267b329f9bf9b26c9d6516a687))
+* **deps:** update minimatch to 11.0.10 ([#2981](https://github.com/googleapis/release-please/issues/2981)) ([0e3600b](https://github.com/googleapis/release-please/commit/0e3600bbc8817a8273b3a62af2ae9ace54d4650a))
+* treat capitalized feat types as features when bumping ([#2970](https://github.com/googleapis/release-please/issues/2970)) ([6118ca3](https://github.com/googleapis/release-please/commit/6118ca3dab83e5b27643da3fbe7bc9ad6fadf7dd))
+
 ## [17.11.2](https://github.com/googleapis/release-please/compare/v17.11.1...v17.11.2) (2026-08-24)
 
 
