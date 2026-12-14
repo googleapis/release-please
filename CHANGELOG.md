@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/release-please?activeTab=versions
 
+## [17.12.1](https://github.com/googleapis/release-please/compare/v17.12.0...v17.12.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump node-html-parser to 9.0.22 to pull in css-what 8.1.0 ([#2990](https://github.com/googleapis/release-please/issues/2990)) ([d22aae7](https://github.com/googleapis/release-please/commit/d22aae747f52143c1cc1b2a23b24fd4a71d0fc1c))
+
 ## [17.12.0](https://github.com/googleapis/release-please/compare/v17.11.2...v17.12.0) (2026-12-02)
 
 
