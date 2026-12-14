@@ -88,15 +88,19 @@ export class DefaultChangelogNotes implements ChangelogNotes {
           )
         );
       let subject = htmlEscape(commit.bareMessage);
-      // Append author info if enabled and author is available
-      if (options.includeCommitAuthors && commit.author) {
-        const authorDisplay = commit.author.username
-          ? `@${commit.author.username}`
-          : commit.author.name;
+      const author = options.includeCommitAuthors ? commit.author : undefined;
+      const botSlug = author?.username?.match(
+        /^([a-z0-9]+(?:-[a-z0-9]+)*)\[bot\]$/i
+      )?.[1];
+      if (author && !botSlug) {
+        const authorDisplay = author.username
+          ? `@${author.username}`
+          : author.name;
         subject = `${subject} (${authorDisplay})`;
       }
       return {
         body: '', // commit.body,
+        botSlug,
         subject,
         type: commit.type,
         scope: commit.scope,
@@ -113,6 +117,21 @@ export class DefaultChangelogNotes implements ChangelogNotes {
         hash: commit.sha,
       };
     });
+
+    if (changelogCommits.some(commit => commit.botSlug)) {
+      const transform = preset.writerOpts.transform;
+      preset.writerOpts.transform = (
+        commit: (typeof changelogCommits)[number],
+        writerContext: typeof context
+      ) => {
+        const transformed = transform(commit, writerContext);
+        if (transformed && commit.botSlug) {
+          // The preset's mention matcher only links the part before [bot].
+          transformed.subject += ` ([@${commit.botSlug}\\[bot\\]](${writerContext.host}/apps/${commit.botSlug}))`;
+        }
+        return transformed;
+      };
+    }
 
     return conventionalChangelogWriter
       .parseArray(changelogCommits, context, preset.writerOpts)

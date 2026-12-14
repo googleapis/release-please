@@ -318,6 +318,27 @@ describe('DefaultChangelogNotes', () => {
         expect(notes).to.include('@testuser');
         safeSnapshot(notes);
       });
+      it('should link the full bot handle to its GitHub App', async () => {
+        const commits = parseConventionalCommits([
+          {
+            sha: 'sha1',
+            message: 'fix: update a dependency (#42)',
+            author: {
+              name: 'renovate[bot]',
+              username: 'renovate[bot]',
+            },
+          },
+        ]);
+        const notes = await new DefaultChangelogNotes().buildNotes(commits, {
+          ...notesOptions,
+          includeCommitAuthors: true,
+        });
+        expect(notes).to.include(
+          '([@renovate\\[bot\\]](https://github.com/apps/renovate))'
+        );
+        expect(notes).not.to.include('https://github.com/renovate');
+        expect(notes).to.include('([#42](');
+      });
       it('should include commit authors when enabled without username', async () => {
         const commits = [
           {
