@@ -4,6 +4,7 @@
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "lib": ["es2018", "dom"],
+    "skipLibCheck": true,
     "rootDir": ".",
     "outDir": "build",
     "typeRoots": ["./typings", "./node_modules/@types"]
