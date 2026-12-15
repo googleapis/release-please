@@ -87,21 +87,10 @@ export class DefaultChangelogNotes implements ChangelogNotes {
             context.repository
           )
         );
-      let subject = htmlEscape(commit.bareMessage);
-      const author = options.includeCommitAuthors ? commit.author : undefined;
-      const botSlug = author?.username?.match(
-        /^([a-z0-9]+(?:-[a-z0-9]+)*)\[bot\]$/i
-      )?.[1];
-      if (author && !botSlug) {
-        const authorDisplay = author.username
-          ? `@${author.username}`
-          : author.name;
-        subject = `${subject} (${authorDisplay})`;
-      }
       return {
         body: '', // commit.body,
-        botSlug,
-        subject,
+        author: options.includeCommitAuthors ? commit.author : undefined,
+        subject: htmlEscape(commit.bareMessage),
         type: commit.type,
         scope: commit.scope,
         notes,
@@ -118,16 +107,27 @@ export class DefaultChangelogNotes implements ChangelogNotes {
       };
     });
 
-    if (changelogCommits.some(commit => commit.botSlug)) {
+    if (changelogCommits.some(commit => commit.author)) {
       const transform = preset.writerOpts.transform;
       preset.writerOpts.transform = (
         commit: (typeof changelogCommits)[number],
         writerContext: typeof context
       ) => {
         const transformed = transform(commit, writerContext);
-        if (transformed && commit.botSlug) {
-          // The preset's mention matcher only links the part before [bot].
-          transformed.subject += ` ([@${commit.botSlug}\\[bot\\]](${writerContext.host}/apps/${commit.botSlug}))`;
+        if (transformed && commit.author) {
+          const author = commit.author;
+          const botSlug = author.username?.match(
+            /^([a-z0-9]+(?:-[a-z0-9]+)*)\[bot\]$/i
+          )?.[1];
+          // Append attribution after the preset transforms the subject: human
+          // logins must remain native mentions for GitHub's Contributors list,
+          // and the preset truncates managed logins at _ and bot logins at [bot].
+          const authorDisplay = botSlug
+            ? `[@${botSlug}\\[bot\\]](${writerContext.host}/apps/${botSlug})`
+            : author.username
+            ? `@${author.username}`
+            : author.name;
+          transformed.subject += ` (${authorDisplay})`;
         }
         return transformed;
       };

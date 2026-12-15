@@ -191,6 +191,8 @@ defaults (those are documented in comments)
 
   // include commit authors in changelog entries
   // when true, appends (@username) or author name to each entry
+  // the default changelog preserves human @mentions for GitHub's Contributors list
+  // and links GitHub App bot handles to their App pages
   // absence defaults to false
   "include-commit-authors": true,
 
