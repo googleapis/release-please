@@ -342,7 +342,7 @@ describe('DefaultChangelogNotes', () => {
           );
         });
       }
-      it('should link the full bot handle to its GitHub App', async () => {
+      it('should preserve the full bot handle as a native mention', async () => {
         const commits = parseConventionalCommits([
           {
             sha: 'sha1',
@@ -357,10 +357,9 @@ describe('DefaultChangelogNotes', () => {
           ...notesOptions,
           includeCommitAuthors: true,
         });
-        expect(notes).to.include(
-          '([@renovate\\[bot\\]](https://github.com/apps/renovate))'
-        );
-        expect(notes).not.to.include('https://github.com/renovate');
+        expect(notes).to.include('(@renovate[bot])');
+        expect(notes).not.to.include('[@');
+        expect(notes).not.to.include('https://github.com/apps/renovate');
         expect(notes).to.include('([#42](');
       });
       it('should handle mixed authors without including hidden commits', async () => {
@@ -391,8 +390,10 @@ describe('DefaultChangelogNotes', () => {
           host: 'https://github.example.com',
         });
         expect(notes).to.include('human change (@testuser)');
+        expect(notes).to.include('bot change (@github-actions[bot])');
+        expect(notes).not.to.include('[@');
         expect(notes).to.include(
-          'bot change ([@github-actions\\[bot\\]](https://github.example.com/apps/github-actions))'
+          '([sha2](https://github.example.com/googleapis/java-asset/commit/sha2))'
         );
         expect(notes).to.include('unattributed change ([sha3](');
         expect(notes).not.to.include('hidden change');

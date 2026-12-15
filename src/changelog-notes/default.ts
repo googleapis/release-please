@@ -116,15 +116,10 @@ export class DefaultChangelogNotes implements ChangelogNotes {
         const transformed = transform(commit, writerContext);
         if (transformed && commit.author) {
           const author = commit.author;
-          const botSlug = author.username?.match(
-            /^([a-z0-9]+(?:-[a-z0-9]+)*)\[bot\]$/i
-          )?.[1];
-          // Append attribution after the preset transforms the subject: human
-          // logins must remain native mentions for GitHub's Contributors list,
-          // and the preset truncates managed logins at _ and bot logins at [bot].
-          const authorDisplay = botSlug
-            ? `[@${botSlug}\\[bot\\]](${writerContext.host}/apps/${botSlug})`
-            : author.username
+          // Preserve the full login as a native mention, matching GitHub's
+          // generated release notes. The preset would convert it to a Markdown
+          // link and truncate managed logins at _ and bot logins at [bot].
+          const authorDisplay = author.username
             ? `@${author.username}`
             : author.name;
           transformed.subject += ` (${authorDisplay})`;
