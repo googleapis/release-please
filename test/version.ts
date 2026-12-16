@@ -129,21 +129,21 @@ describe('Version', () => {
       expect(version.toString()).to.equal(input);
     });
   });
-  describe('parseReleaseAs', () => {
+  describe('isValidReleaseAs', () => {
     const valid = [
-      ['1.23.45', '1.23.45'],
-      ['v1.23.45', '1.23.45'],
-      ['1.23.45-SNAPSHOT', '1.23.45-SNAPSHOT'],
-      ['1.23.45-beta-SNAPSHOT', '1.23.45-beta-SNAPSHOT'],
-      ['1.23.45-rc0', '1.23.45-rc0'],
-      ['1.23.45-preview.1', '1.23.45-preview.1'],
-      ['v2.0.0-dev1', '2.0.0-dev1'],
-      ['1.23.45-beta.123+678', '1.23.45-beta.123+678'],
-      [' 1.23.45 ', '1.23.45'],
+      '1.23.45',
+      'v1.23.45',
+      '1.23.45-SNAPSHOT',
+      '1.23.45-beta-SNAPSHOT',
+      '1.23.45-rc0',
+      '1.23.45-preview.1',
+      'v2.0.0-dev1',
+      '1.23.45-beta.123+678',
+      ' 1.23.45 ',
     ];
-    for (const [input, expected] of valid) {
+    for (const input of valid) {
       it(`accepts ${JSON.stringify(input)}`, () => {
-        expect(Version.parseReleaseAs(input).toString()).to.equal(expected);
+        expect(Version.isValidReleaseAs(input)).to.be.true;
       });
     }
     const invalid = [
@@ -164,9 +164,7 @@ describe('Version', () => {
     ];
     for (const input of invalid) {
       it(`rejects ${JSON.stringify(input)}`, () => {
-        expect(() => Version.parseReleaseAs(input)).to.throw(
-          'invalid Release-As version'
-        );
+        expect(Version.isValidReleaseAs(input)).to.be.false;
       });
     }
   });

@@ -78,7 +78,7 @@ export class DefaultVersioningStrategy implements VersioningStrategy {
           `found Release-As: ${releaseAs.text}, forcing version`
         );
         return new CustomVersionUpdate(
-          Version.parseReleaseAs(releaseAs.text).toString()
+          Version.parse(releaseAs.text).toString()
         );
       }
       // Conventional Commits types are case-insensitive, so `Feat:` counts
