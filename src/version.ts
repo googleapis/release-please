@@ -74,9 +74,8 @@ export class Version {
    */
   static parseReleaseAs(versionString: string): Version {
     const trimmed = versionString.trim();
-    // semver.valid() checks the whole string against the SemVer grammar and
-    // allows a leading `v`. It is only used as a check here because it drops
-    // build metadata from the value it returns.
+    // Only used as a check: the value semver.valid() returns has the build
+    // metadata removed.
     if (semver.valid(trimmed) === null) {
       throw Error(
         `invalid Release-As version: ${JSON.stringify(versionString)}. ` +
