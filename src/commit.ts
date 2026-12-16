@@ -500,7 +500,7 @@ export function parseConventionalCommits(
  * Every `Release-As` footer must be a SemVer version, optionally prefixed
  * with `v`. This is the single place where the footer value is checked.
  *
- * @throws {Error} if the commit has a `Release-As` footer with another value
+ * @throws {Error} if the commit has a `Release-As` footer not following SemVer
  */
 function assertValidReleaseAs(
   commit: Commit,
