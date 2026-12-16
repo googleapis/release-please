@@ -17,12 +17,6 @@ import * as semver from 'semver';
 const VERSION_REGEX =
   /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(-(?<preRelease>[^+]+))?(\+(?<build>.*))?/;
 
-// The value of a `Release-As` commit footer. Unlike VERSION_REGEX, this must
-// match the whole string: an optional leading `v`, then a version as defined
-// by https://semver.org/#is-there-a-suggested-regular-expression-regex-to-check-a-semver-string
-const RELEASE_AS_REGEX =
-  /^v?(?<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?)$/;
-
 /**
  * This data class is used to represent a SemVer version.
  */
@@ -79,14 +73,17 @@ export class Version {
    * @throws {Error} if the value is not a SemVer version
    */
   static parseReleaseAs(versionString: string): Version {
-    const match = versionString.trim().match(RELEASE_AS_REGEX);
-    if (!match?.groups) {
+    const trimmed = versionString.trim();
+    // semver.valid() checks the whole string against the SemVer grammar and
+    // allows a leading `v`. It is only used as a check here because it drops
+    // build metadata from the value it returns.
+    if (semver.valid(trimmed) === null) {
       throw Error(
         `invalid Release-As version: ${JSON.stringify(versionString)}. ` +
           'Expected a SemVer version such as 1.2.3 or 1.2.3-rc.1'
       );
     }
-    return Version.parse(match.groups.version);
+    return Version.parse(trimmed.replace(/^v/, ''));
   }
 
   /**
