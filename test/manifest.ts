@@ -20,6 +20,8 @@ import * as sinon from 'sinon';
 import {
   buildGitHubFileContent,
   buildGitHubFileRaw,
+  stubFilesFromFixtures,
+  readFixture,
   stubSuggesterWithSnapshot,
   assertHasUpdate,
   dateSafe,
@@ -946,6 +948,500 @@ describe('Manifest', () => {
       expect(manifest.repositoryConfig['.'].draftPullRequest).to.be.true;
       expect(manifest.repositoryConfig['node-packages'].draftPullRequest).to.be
         .false;
+    });
+
+    describe('with a config that extends another', () => {
+      it('should merge top-level keys as package defaults', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: resolve(fixturesPath, 'manifest/config'),
+          files: ['extends.json', 'extends-base.json'],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch,
+          'extends.json'
+        );
+        // the base sets the release type and the extending file adds to it
+        expect(manifest.repositoryConfig['packages/a'].releaseType).to.eql(
+          'node'
+        );
+        expect(manifest.repositoryConfig['packages/a'].versioning).to.eql(
+          'prerelease'
+        );
+        expect(manifest.repositoryConfig['packages/a'].prereleaseType).to.eql(
+          'beta'
+        );
+      });
+
+      it('should merge packages by path and add new ones', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: resolve(fixturesPath, 'manifest/config'),
+          files: ['extends.json', 'extends-base.json'],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch,
+          'extends.json'
+        );
+        expect(Object.keys(manifest.repositoryConfig)).to.eql([
+          'packages/a',
+          'packages/b',
+          'packages/c',
+        ]);
+        // keys the extending file does not mention are kept
+        expect(manifest.repositoryConfig['packages/b'].component).to.eql('b');
+        expect(manifest.repositoryConfig['packages/b'].changelogPath).to.eql(
+          'docs/CHANGES.md'
+        );
+      });
+
+      it('should keep base values the extending file does not set', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: resolve(fixturesPath, 'manifest/config'),
+          files: ['extends-only.json', 'extends-base.json'],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch,
+          'extends-only.json'
+        );
+        expect(Object.keys(manifest.repositoryConfig)).to.eql([
+          'packages/a',
+          'packages/b',
+        ]);
+        expect(manifest.repositoryConfig['packages/a'].bumpMinorPreMajor).to.be
+          .true;
+        expect(manifest.plugins).lengthOf(1);
+      });
+
+      it('should let a package value in the base win over a top-level value', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'base.json', versioning: 'prerelease'}),
+            ],
+            [
+              'base.json',
+              JSON.stringify({packages: {a: {versioning: 'default'}, b: {}}}),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch
+        );
+        expect(manifest.repositoryConfig['a'].versioning).to.eql('default');
+        expect(manifest.repositoryConfig['b'].versioning).to.eql('prerelease');
+      });
+
+      it('should replace arrays whole', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({
+                extends: 'base.json',
+                plugins: ['sentence-case'],
+              }),
+            ],
+            [
+              'base.json',
+              JSON.stringify({
+                plugins: ['node-workspace', 'cargo-workspace'],
+                packages: {a: {}},
+              }),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch
+        );
+        expect(manifest.plugins).lengthOf(1);
+        expect(manifest.plugins[0]).instanceOf(SentenceCase);
+      });
+
+      it('should resolve the path relative to the extending file', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'config/release-please.json',
+              JSON.stringify({extends: '../base/shared.json'}),
+            ],
+            [
+              'base/shared.json',
+              JSON.stringify({packages: {a: {'release-type': 'node'}}}),
+            ],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch,
+          'config/release-please.json'
+        );
+        expect(manifest.repositoryConfig['a'].releaseType).to.eql('node');
+      });
+
+      it('should accept a leading ./', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: './base.json'}),
+            ],
+            ['base.json', JSON.stringify({packages: {a: {}}})],
+          ],
+        });
+        const manifest = await Manifest.fromManifest(
+          github,
+          github.repository.defaultBranch
+        );
+        expect(Object.keys(manifest.repositoryConfig)).to.eql(['a']);
+      });
+
+      it('should throw a configuration error for a missing extended manifest config', async () => {
+        const getFileContentsStub = stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'base.json'}),
+            ],
+          ],
+        });
+        getFileContentsStub
+          .withArgs('base.json', 'main')
+          .rejects(new FileNotFoundError('base.json'));
+        await assert.rejects(
+          async () => {
+            await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch
+            );
+          },
+          e => {
+            return (
+              e instanceof ConfigurationError &&
+              e.message.includes('Missing') &&
+              e.message.includes('base.json')
+            );
+          }
+        );
+      });
+
+      it('should throw a configuration error for a malformed extended manifest config', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'base.json'}),
+            ],
+            ['base.json', '{not json'],
+          ],
+        });
+        await assert.rejects(
+          async () => {
+            await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch
+            );
+          },
+          e => {
+            return (
+              e instanceof ConfigurationError &&
+              e.message.includes('parse') &&
+              e.message.includes('base.json')
+            );
+          }
+        );
+      });
+
+      it('should throw a configuration error for an extended manifest config that is not a JSON object', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'base.json'}),
+            ],
+            ['base.json', '[]'],
+          ],
+        });
+        await assert.rejects(
+          async () => {
+            await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch
+            );
+          },
+          e => {
+            return (
+              e instanceof ConfigurationError &&
+              e.message.includes('JSON object')
+            );
+          }
+        );
+      });
+
+      it('should throw a configuration error for an extended manifest config with its own extends', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'base.json'}),
+            ],
+            [
+              'base.json',
+              JSON.stringify({extends: 'root.json', packages: {a: {}}}),
+            ],
+          ],
+        });
+        await assert.rejects(
+          async () => {
+            await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch
+            );
+          },
+          e => {
+            return (
+              e instanceof ConfigurationError &&
+              e.message.includes('Unexpected extends')
+            );
+          }
+        );
+      });
+
+      it('should throw a configuration error for a manifest config that extends itself', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: 'release-please-config.json'}),
+            ],
+          ],
+        });
+        await assert.rejects(async () => {
+          await Manifest.fromManifest(github, github.repository.defaultBranch);
+        }, ConfigurationError);
+      });
+
+      for (const [description, value] of [
+        ['an empty string', ''],
+        ['a number', 1],
+        ['an array', ['base.json']],
+        ['null', null],
+      ]) {
+        it(`should throw a configuration error for ${description} as extends`, async () => {
+          stubFilesFromFixtures({
+            sandbox,
+            github,
+            targetBranch: 'main',
+            fixturePath: fixturesPath,
+            files: [],
+            inlineFiles: [
+              [
+                '.release-please-manifest.json',
+                readFixture(fixturesPath, 'manifest/versions/versions.json'),
+              ],
+              ['release-please-config.json', JSON.stringify({extends: value})],
+            ],
+          });
+          await assert.rejects(
+            async () => {
+              await Manifest.fromManifest(
+                github,
+                github.repository.defaultBranch
+              );
+            },
+            e => {
+              return (
+                e instanceof ConfigurationError &&
+                e.message.includes('non-empty string')
+              );
+            }
+          );
+        });
+      }
+
+      it('should throw a configuration error for an extends path with a leading /', async () => {
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          targetBranch: 'main',
+          fixturePath: fixturesPath,
+          files: [],
+          inlineFiles: [
+            [
+              '.release-please-manifest.json',
+              readFixture(fixturesPath, 'manifest/versions/versions.json'),
+            ],
+            [
+              'release-please-config.json',
+              JSON.stringify({extends: '/base.json'}),
+            ],
+          ],
+        });
+        await assert.rejects(
+          async () => {
+            await Manifest.fromManifest(
+              github,
+              github.repository.defaultBranch
+            );
+          },
+          e => {
+            return (
+              e instanceof ConfigurationError &&
+              e.message.includes('relative path')
+            );
+          }
+        );
+      });
+
+      for (const [configFile, value] of [
+        ['release-please-config.json', '../base.json'],
+        ['release-please-config.json', 'a/../../base.json'],
+        ['config/release-please.json', '../../base.json'],
+      ]) {
+        it(`should throw a configuration error for an extends path of ${value} from ${configFile}, which leaves the repository`, async () => {
+          stubFilesFromFixtures({
+            sandbox,
+            github,
+            targetBranch: 'main',
+            fixturePath: fixturesPath,
+            files: [],
+            inlineFiles: [
+              [
+                '.release-please-manifest.json',
+                readFixture(fixturesPath, 'manifest/versions/versions.json'),
+              ],
+              [configFile, JSON.stringify({extends: value})],
+            ],
+          });
+          await assert.rejects(
+            async () => {
+              await Manifest.fromManifest(
+                github,
+                github.repository.defaultBranch,
+                configFile
+              );
+            },
+            e => {
+              return (
+                e instanceof ConfigurationError &&
+                e.message.includes('within the repository')
+              );
+            }
+          );
+        });
+      }
     });
   });
 

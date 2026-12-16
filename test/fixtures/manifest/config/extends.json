@@ -1,0 +1,11 @@
+{
+  "extends": "extends-base.json",
+  "versioning": "prerelease",
+  "prerelease-type": "beta",
+  "packages": {
+    "packages/b": {
+      "changelog-path": "docs/CHANGES.md"
+    },
+    "packages/c": {}
+  }
+}

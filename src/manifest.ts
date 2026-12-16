@@ -47,6 +47,7 @@ import {
 } from './util/pull-request-overflow-handler';
 import {signoffCommitMessage} from './util/signoff-commit-message';
 import {CommitExclude} from './util/commit-exclude';
+import {posix} from 'path';
 
 type ExtraGenericFile = {
   type: 'generic';
@@ -267,6 +268,7 @@ export type PluginType =
  * This is the schema of the manifest config json
  */
 export interface ManifestConfig extends ReleaserConfigJson {
+  extends?: string;
   packages: Record<string, ReleaserPackageConfig>;
   'bootstrap-sha'?: string;
   'last-release-sha'?: string;
@@ -1494,37 +1496,156 @@ async function parseConfig(
 }
 
 /**
- * Helper to fetch manifest config
+ * Helper to fetch manifest config. If the config has an `extends` key, the
+ * file it names is also fetched from the same branch, and the config is merged
+ * over the contents of that file. See `mergeExtendedConfig()` for the merge
+ * rules.
  *
  * @param {GitHub} github
  * @param {string} configFile
  * @param {string} branch
  * @returns {ManifestConfig}
- * @throws {ConfigurationError} if missing the manifest config file
+ * @throws {ConfigurationError} if a config file is missing or invalid, if
+ *   `extends` is not a relative path within the repository, or if the
+ *   extended file has an `extends` of its own
  */
 async function fetchManifestConfig(
   github: Scm,
   configFile: string,
   branch: string
 ): Promise<ManifestConfig> {
+  const config = await fetchConfigFile(
+    github,
+    configFile,
+    branch,
+    'manifest config'
+  );
+  if (config.extends === undefined) {
+    return config;
+  }
+  const baseFile = resolveExtendsPath(github, configFile, config.extends);
+  const base = await fetchConfigFile(
+    github,
+    baseFile,
+    branch,
+    'extended manifest config'
+  );
+  if (base.extends !== undefined) {
+    throw new ConfigurationError(
+      `Unexpected extends in extended manifest config: ${baseFile}`,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+  return mergeExtendedConfig(base, config);
+}
+
+/**
+ * Helper to fetch and parse a single config file.
+ *
+ * @param {GitHub} github
+ * @param {string} file Path in the repository to the config file
+ * @param {string} branch Branch to fetch the file from
+ * @param {string} description What the file is, for error messages
+ * @returns {ManifestConfig}
+ * @throws {ConfigurationError} if the file is missing, is not valid JSON, or is
+ *   not a JSON object
+ */
+async function fetchConfigFile(
+  github: Scm,
+  file: string,
+  branch: string,
+  description: string
+): Promise<ManifestConfig> {
+  let config: ManifestConfig;
   try {
-    return await github.getFileJson<ManifestConfig>(configFile, branch);
+    config = await github.getFileJson<ManifestConfig>(file, branch);
   } catch (e) {
     if (e instanceof FileNotFoundError) {
       throw new ConfigurationError(
-        `Missing required manifest config: ${configFile}`,
+        `Missing required ${description}: ${file}`,
         'base',
         `${github.repository.owner}/${github.repository.repo}`
       );
     } else if (e instanceof SyntaxError) {
       throw new ConfigurationError(
-        `Failed to parse manifest config JSON: ${configFile}\n${e.message}`,
+        `Failed to parse ${description} JSON: ${file}\n${e.message}`,
         'base',
         `${github.repository.owner}/${github.repository.repo}`
       );
     }
     throw e;
   }
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+    throw new ConfigurationError(
+      `Expected a JSON object for ${description}: ${file}`,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+  return config;
+}
+
+/**
+ * Helper to resolve the `extends` value of a config file to a path in the
+ * repository. The value is relative to the directory of the extending file.
+ *
+ * @param {GitHub} github
+ * @param {string} configFile Path in the repository to the extending file
+ * @param {unknown} extendsValue The value of `extends`
+ * @returns {string} Path in the repository to the extended file
+ * @throws {ConfigurationError} if the value is not a non-empty string, or is
+ *   not a relative path that stays within the repository
+ */
+function resolveExtendsPath(
+  github: Scm,
+  configFile: string,
+  extendsValue: unknown
+): string {
+  if (typeof extendsValue !== 'string' || extendsValue === '') {
+    throw new ConfigurationError(
+      `Expected a non-empty string for extends: ${configFile}`,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+  if (extendsValue.startsWith('/')) {
+    throw new ConfigurationError(
+      `Expected a relative path for extends: ${extendsValue}`,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+  const resolved = posix.join(posix.dirname(configFile), extendsValue);
+  if (resolved === '..' || resolved.startsWith('../')) {
+    throw new ConfigurationError(
+      `Expected a path within the repository for extends: ${extendsValue}`,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+  return resolved;
+}
+
+/**
+ * Helper to merge a config over the config it extends. Top-level keys in the
+ * config replace the same keys in the base. `packages` entries are merged by
+ * path, one level deep, and paths that are not in the base are added. Arrays
+ * are replaced whole. Neither input is mutated.
+ *
+ * @param {ManifestConfig} base The extended config
+ * @param {ManifestConfig} config The extending config
+ * @returns {ManifestConfig}
+ */
+function mergeExtendedConfig(
+  base: ManifestConfig,
+  config: ManifestConfig
+): ManifestConfig {
+  const packages = {...base.packages};
+  for (const path in config.packages) {
+    packages[path] = {...packages[path], ...config.packages[path]};
+  }
+  return {...base, ...config, packages};
 }
 
 /**

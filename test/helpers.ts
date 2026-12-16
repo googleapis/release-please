@@ -237,6 +237,7 @@ export function stubFilesFromFixtures(options: StubFiles) {
     stub.withArgs(file, targetBranch).resolves(buildGitHubFileRaw(content));
   }
   stub.rejects(Object.assign(Error('not found'), {status: 404}));
+  return stub;
 }
 
 // get list of files in a directory
