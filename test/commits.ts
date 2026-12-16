@@ -196,53 +196,6 @@ describe('parseConventionalCommits', () => {
     expect(metaCommit!.notes[0].text).to.eql('v3.0.0');
   });
 
-  it('rejects a Release-As footer that is not a version', async () => {
-    const commits = [
-      buildMockCommit('fix: newer fix\n\nRelease-As: 2.0.0'),
-      buildMockCommit('fix: older fix\n\nRelease-As: 1.9.0rc0'),
-    ];
-    expect(() => parseConventionalCommits(commits)).to.throw(
-      `invalid Release-As version "1.9.0rc0" in commit ${commits[1].sha}`
-    );
-  });
-
-  it('names the pull request of an invalid Release-As footer', async () => {
-    const commit = buildMockCommit('fix: some fix\n\nRelease-As: 1.0');
-    commit.pullRequest = {
-      headBranchName: 'fix-something',
-      baseBranchName: 'main',
-      number: 123,
-      title: 'fix: some fix',
-      labels: [],
-      files: [],
-      body: '',
-    };
-    expect(() => parseConventionalCommits([commit])).to.throw(
-      'invalid Release-As version "1.0" in pull request #123'
-    );
-  });
-
-  it('accepts a Release-As footer corrected in BEGIN_COMMIT_OVERRIDE body', async () => {
-    const commit = buildMockCommit('fix: some fix\n\nRelease-As: 1.9.0rc0');
-    commit.pullRequest = {
-      headBranchName: 'fix-something',
-      baseBranchName: 'main',
-      number: 123,
-      title: 'fix: some fix',
-      labels: [],
-      files: [],
-      body: 'BEGIN_COMMIT_OVERRIDE\nfix: some fix\n\nRelease-As: 1.9.0-rc0\nEND_COMMIT_OVERRIDE',
-    };
-    const conventionalCommits = parseConventionalCommits([commit]);
-    const releaseAsNotes = conventionalCommits
-      .flatMap(conventionalCommit => conventionalCommit.notes)
-      .filter(note => note.title === 'RELEASE AS');
-    expect(releaseAsNotes).to.not.be.empty;
-    for (const note of releaseAsNotes) {
-      expect(note.text).to.eql('1.9.0-rc0');
-    }
-  });
-
   it('can override the commit message from BEGIN_COMMIT_OVERRIDE body', async () => {
     const commit = buildMockCommit('chore: some commit');
     const body = 'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';

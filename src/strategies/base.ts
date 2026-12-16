@@ -559,7 +559,7 @@ export abstract class BaseStrategy implements Strategy {
         note => note.title === 'RELEASE AS'
       );
       if (note) {
-        return Version.parse(note.text);
+        return Version.parseReleaseAs(note.text);
       }
     }
 

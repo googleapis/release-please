@@ -19,7 +19,6 @@ const visitWithAncestors = require('unist-util-visit-parents');
 const NUMBER_REGEX = /^[0-9]+$/;
 import {PullRequest} from './pull-request';
 import {logger as defaultLogger, Logger} from './util/logger';
-import {Version} from './version';
 
 import * as parser from '@conventional-commits/parser';
 
@@ -457,9 +456,25 @@ export function parseConventionalCommits(
     for (const commitMessage of splitMessages(
       preprocessCommitMessage(commit)
     )) {
-      let parsedCommits: parser.ConventionalChangelogCommit[];
       try {
-        parsedCommits = parseCommits(commitMessage);
+        for (const parsedCommit of parseCommits(commitMessage)) {
+          const breaking =
+            parsedCommit.notes.filter(note => note.title === 'BREAKING CHANGE')
+              .length > 0;
+          conventionalCommits.push({
+            sha: commit.sha,
+            message: parsedCommit.header,
+            files: commit.files,
+            pullRequest: commit.pullRequest,
+            type: parsedCommit.type,
+            scope: parsedCommit.scope,
+            bareMessage: parsedCommit.subject,
+            notes: parsedCommit.notes,
+            references: parsedCommit.references,
+            breaking,
+            author: commit.author,
+          });
+        }
       } catch (_err) {
         logger.debug(
           `commit could not be parsed: ${commit.sha} ${
@@ -467,58 +482,11 @@ export function parseConventionalCommits(
           }`
         );
         logger.debug(`error message: ${_err}`);
-        continue;
-      }
-      for (const parsedCommit of parsedCommits) {
-        // Checked outside the try block above so that an invalid value fails
-        // the run instead of being logged as an unparsable commit.
-        assertValidReleaseAs(commit, parsedCommit);
-        const breaking =
-          parsedCommit.notes.filter(note => note.title === 'BREAKING CHANGE')
-            .length > 0;
-        conventionalCommits.push({
-          sha: commit.sha,
-          message: parsedCommit.header,
-          files: commit.files,
-          pullRequest: commit.pullRequest,
-          type: parsedCommit.type,
-          scope: parsedCommit.scope,
-          bareMessage: parsedCommit.subject,
-          notes: parsedCommit.notes,
-          references: parsedCommit.references,
-          breaking,
-          author: commit.author,
-        });
       }
     }
   }
 
   return conventionalCommits;
-}
-
-/**
- * Every `Release-As` footer must be a SemVer version, optionally prefixed
- * with `v`. This is the single place where the footer value is checked.
- *
- * @throws {Error} if the commit has a `Release-As` footer not following SemVer
- */
-function assertValidReleaseAs(
-  commit: Commit,
-  parsedCommit: parser.ConventionalChangelogCommit
-): void {
-  for (const note of parsedCommit.notes) {
-    if (note.title === 'RELEASE AS' && !Version.isValidReleaseAs(note.text)) {
-      const source = commit.pullRequest
-        ? `pull request #${commit.pullRequest.number}`
-        : `commit ${commit.sha}`;
-      throw new Error(
-        `invalid Release-As version ${JSON.stringify(
-          note.text
-        )} in ${source}. ` +
-          'Expected a SemVer version such as 1.2.3 or 1.2.3-rc.1'
-      );
-    }
-  }
 }
 
 function preprocessCommitMessage(commit: Commit): string {
