@@ -105,7 +105,7 @@ The above commit message will contain:
 
 When a commit to the main branch has `Release-As: x.x.x` (case insensitive) in the **commit body**, Release Please will open a new pull request for the specified version.
 
-The value must be a [SemVer](https://semver.org/) version, such as `2.0.0` or `2.0.0-rc.1`. A leading `v` is allowed. Any other value is an error.
+The value must be a [SemVer](https://semver.org/) version, such as `2.0.0` or `2.0.0-rc.1`. A leading `v` is allowed. Any other value is an error, even when a newer commit sets a different version. To correct a merged commit, see [How can I fix release notes?](#how-can-i-fix-release-notes).
 
 **Empty commit example:**
 

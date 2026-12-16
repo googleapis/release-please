@@ -87,8 +87,10 @@ describe('Strategy', () => {
         component: 'google-cloud-automl',
       });
       const commits = buildMockConventionalCommit(
-        'chore: initial commit\n\nRelease-As: 2.3.4rc1'
+        'chore: initial commit\n\nRelease-As: 2.3.4'
       );
+      // Notes built by other code do not go through the commit parser.
+      commits[0].notes = [{title: 'RELEASE AS', text: '2.3.4rc1'}];
       await assert.rejects(
         strategy.buildReleasePullRequest(commits),
         /invalid Release-As version: "2.3.4rc1"/

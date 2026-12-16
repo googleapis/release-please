@@ -18,7 +18,6 @@ import {
   BuildNotesOptions,
 } from '../changelog-notes';
 import {ConventionalCommit} from '../commit';
-import {Version} from '../version';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const conventionalChangelogWriter = require('conventional-changelog-writer');
@@ -108,10 +107,7 @@ export class DefaultChangelogNotes implements ChangelogNotes {
         revert: null,
         header: commit.message,
         footer: commit.notes
-          .filter(
-            note =>
-              note.title === 'RELEASE AS' && Version.isValidReleaseAs(note.text)
-          )
+          .filter(note => note.title === 'RELEASE AS')
           .map(note => `Release-As: ${note.text}`)
           .join('\n'),
         hash: commit.sha,

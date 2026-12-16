@@ -126,39 +126,6 @@ describe('DefaultChangelogNotes', () => {
       expect(notes).to.is.string;
       safeSnapshot(notes);
     });
-    it('only passes valid Release-As values to the commit template', async () => {
-      const commits = [
-        {
-          sha: 'sha1',
-          message: 'fix: first bugfix',
-          files: ['path1/file1.rb'],
-          type: 'fix',
-          scope: null,
-          bareMessage: 'first bugfix',
-          notes: [{title: 'RELEASE AS', text: '2.0.0'}],
-          references: [],
-          breaking: false,
-        },
-        {
-          sha: 'sha2',
-          message: 'fix: second bugfix',
-          files: ['path1/file1.rb'],
-          type: 'fix',
-          scope: null,
-          bareMessage: 'second bugfix',
-          notes: [{title: 'RELEASE AS', text: '3.0.0 not a version'}],
-          references: [],
-          breaking: false,
-        },
-      ];
-      const changelogNotes = new DefaultChangelogNotes({
-        commitPartial: '* {{subject}} [{{footer}}]\n',
-      });
-      const notes = await changelogNotes.buildNotes(commits, notesOptions);
-      expect(notes).to.include('first bugfix [Release-As: 2.0.0]');
-      expect(notes).to.include('second bugfix []');
-      expect(notes).to.not.include('not a version');
-    });
     describe('with commit parsing', () => {
       it('should handle a breaking change', async () => {
         const commits = [buildMockCommit('fix!: some bugfix')];
