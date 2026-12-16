@@ -200,7 +200,7 @@ export class PrereleaseVersioningStrategy extends DefaultVersioningStrategy {
           `found Release-As: ${releaseAs.text}, forcing version`
         );
         return new CustomVersionUpdate(
-          Version.parse(releaseAs.text).toString()
+          Version.parseReleaseAs(releaseAs.text).toString()
         );
       }
       // Conventional Commits types are case-insensitive, so `Feat:` counts

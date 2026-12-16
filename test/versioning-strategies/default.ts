@@ -189,6 +189,26 @@ describe('DefaultVersioningStrategy', () => {
   });
 
   describe('with release-as', () => {
+    it('rejects a release-as that is not a version', async () => {
+      const commits = [
+        {
+          sha: 'sha1',
+          message: 'fix: some bugfix',
+          files: ['path1/file1.rb'],
+          type: 'fix',
+          scope: null,
+          bareMessage: 'some bugfix',
+          notes: [{title: 'RELEASE AS', text: '3.1.2rc1'}],
+          references: [],
+          breaking: false,
+        },
+      ];
+      const strategy = new DefaultVersioningStrategy();
+      const oldVersion = Version.parse('1.2.3');
+      expect(() => strategy.bump(oldVersion, commits)).to.throw(
+        'invalid Release-As version'
+      );
+    });
     it('sets the version', async () => {
       const commits = [
         {
