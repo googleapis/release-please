@@ -133,6 +133,9 @@ END_COMMIT_OVERRIDE
 The next time Release Please runs, it will use that override section as the
 commit message instead of the merged commit message.
 
+Text inside HTML comments (`<!-- ... -->`) is ignored, so a pull request
+template can show this section in a comment without it taking effect.
+
 :warning: **Important:** This feature will not work with plain merges because
 release-please does not know which commit(s) to apply the override to. [We
 recommend using squash-merge instead](#linear-git-commit-history-use-squash-merge).

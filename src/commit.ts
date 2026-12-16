@@ -489,12 +489,25 @@ export function parseConventionalCommits(
   return conventionalCommits;
 }
 
+function stripHtmlComments(text: string): string {
+  let result = '';
+  let index = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', index);
+    const end = start === -1 ? -1 : text.indexOf('-->', start + 4);
+    if (end === -1) {
+      return result + text.slice(index);
+    }
+    result += text.slice(index, start);
+    index = end + 3;
+  }
+}
+
 function preprocessCommitMessage(commit: Commit): string {
   // look for 'BEGIN_COMMIT_OVERRIDE' section of pull request body
   if (commit.pullRequest) {
-    const overrideMessage = (
-      commit.pullRequest.body.split('BEGIN_COMMIT_OVERRIDE')[1] || ''
-    )
+    const body = stripHtmlComments(commit.pullRequest.body);
+    const overrideMessage = (body.split('BEGIN_COMMIT_OVERRIDE')[1] || '')
       .split('END_COMMIT_OVERRIDE')[0]
       .trim();
     if (overrideMessage) {

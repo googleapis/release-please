@@ -237,6 +237,88 @@ describe('parseConventionalCommits', () => {
     expect(conventionalCommits[1].bareMessage).to.eql('another feature');
   });
 
+  it('ignores BEGIN_COMMIT_OVERRIDE inside an HTML comment', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      '<!--\nBEGIN_COMMIT_OVERRIDE\nfeat(scope): ...\nEND_COMMIT_OVERRIDE\n-->';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('chore');
+    expect(conventionalCommits[0].bareMessage).to.eql('some commit');
+  });
+
+  it('uses the BEGIN_COMMIT_OVERRIDE block after an HTML comment', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      '<!--\nBEGIN_COMMIT_OVERRIDE\nfeat(scope): ...\nEND_COMMIT_OVERRIDE\n-->\n\n' +
+      'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('fix');
+    expect(conventionalCommits[0].bareMessage).to.eql('some fix');
+  });
+
+  it('ignores HTML comments around and inside a BEGIN_COMMIT_OVERRIDE block', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      '<!-- first -->BEGIN_COMMIT_OVERRIDE\nfix: some fix<!-- note -->\n' +
+      'END_COMMIT_OVERRIDE<!-- last -->';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('fix');
+    expect(conventionalCommits[0].bareMessage).to.eql('some fix');
+  });
+
+  it('keeps a BEGIN_COMMIT_OVERRIDE block after an unclosed HTML comment', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      '<!--'.repeat(50000) +
+      '\nBEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('fix');
+  });
+
   it('handles commits with nested parentheses in body', async () => {
     const commits = [
       buildMockCommit(
