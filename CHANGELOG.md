@@ -4,6 +4,19 @@
 
 [1]: https://www.npmjs.com/package/release-please?activeTab=versions
 
+## [17.13.0](https://github.com/googleapis/release-please/compare/v17.12.1...v17.13.0) (2026-12-17)
+
+
+### Features
+
+* add ignore-pull-request-overrides option ([#2998](https://github.com/googleapis/release-please/issues/2998)) ([5864d18](https://github.com/googleapis/release-please/commit/5864d1836abadb4e9cadce8e447533eb57e7bcb2))
+
+
+### Bug Fixes
+
+* **php-yoshi:** validate BEGIN_VERSION_OVERRIDE versions as SemVer ([#3000](https://github.com/googleapis/release-please/issues/3000)) ([7743716](https://github.com/googleapis/release-please/commit/7743716e0629c068b31da10b258ba50efa038cb9))
+* validate the Release-As footer as a SemVer version ([#2995](https://github.com/googleapis/release-please/issues/2995)) ([17f456b](https://github.com/googleapis/release-please/commit/17f456b9a6005c9e76fca1e64f8f1577440c71be))
+
 ## [17.12.1](https://github.com/googleapis/release-please/compare/v17.12.0...v17.12.1) (2026-12-14)
 
 
