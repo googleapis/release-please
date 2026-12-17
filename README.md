@@ -105,6 +105,8 @@ The above commit message will contain:
 
 When a commit to the main branch has `Release-As: x.x.x` (case insensitive) in the **commit body**, Release Please will open a new pull request for the specified version.
 
+The value must be a [SemVer](https://semver.org/) version, such as `2.0.0` or `2.0.0-rc.1`. A leading `v` is allowed. Any other value is an error.
+
 **Empty commit example:**
 
 `git commit --allow-empty -m "chore: release 2.0.0" -m "Release-As: 2.0.0"` results in the following commit message:

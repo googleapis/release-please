@@ -62,6 +62,41 @@ export class Version {
   }
 
   /**
+   * Whether a string is a valid value for a `Release-As` commit footer: a
+   * SemVer version, optionally prefixed with `v`.
+   *
+   * @param {string} versionString the value of the `Release-As` footer
+   * @returns {boolean} true if the value can be used as a version
+   */
+  static isValidReleaseAs(versionString: string): boolean {
+    // Only used as a check: the value semver.valid() returns has the build
+    // metadata removed.
+    return semver.valid(versionString.trim()) !== null;
+  }
+
+  /**
+   * Parse the value of a `Release-As` commit footer into a data class.
+   *
+   * The footer comes from commit messages and pull request bodies, so it is
+   * held to a stricter format than `parse`: the whole value must be a SemVer
+   * version, optionally prefixed with `v`.
+   *
+   * @param {string} versionString the value of the `Release-As` footer
+   * @returns {Version} the parsed version
+   * @throws {Error} if the value is not a SemVer version
+   */
+  static parseReleaseAs(versionString: string): Version {
+    const trimmed = versionString.trim();
+    if (!Version.isValidReleaseAs(trimmed)) {
+      throw Error(
+        `invalid Release-As version: ${JSON.stringify(versionString)}. ` +
+          'Expected a SemVer version such as 1.2.3 or 1.2.3-rc.1'
+      );
+    }
+    return Version.parse(trimmed.replace(/^v/, ''));
+  }
+
+  /**
    * Comparator to other Versions to be used in sorting.
    *
    * @param {Version} other The other version to compare to

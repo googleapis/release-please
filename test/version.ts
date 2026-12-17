@@ -129,6 +129,47 @@ describe('Version', () => {
       expect(version.toString()).to.equal(input);
     });
   });
+  describe('parseReleaseAs', () => {
+    const valid = [
+      ['1.23.45', '1.23.45'],
+      ['v1.23.45', '1.23.45'],
+      ['1.23.45-SNAPSHOT', '1.23.45-SNAPSHOT'],
+      ['1.23.45-beta-SNAPSHOT', '1.23.45-beta-SNAPSHOT'],
+      ['1.23.45-rc0', '1.23.45-rc0'],
+      ['1.23.45-preview.1', '1.23.45-preview.1'],
+      ['v2.0.0-dev1', '2.0.0-dev1'],
+      ['1.23.45-beta.123+678', '1.23.45-beta.123+678'],
+      [' 1.23.45 ', '1.23.45'],
+    ];
+    for (const [input, expected] of valid) {
+      it(`accepts ${JSON.stringify(input)}`, () => {
+        expect(Version.parseReleaseAs(input).toString()).to.equal(expected);
+      });
+    }
+    const invalid = [
+      '',
+      '1.0',
+      '1.2.3.4',
+      '01.2.3',
+      '1.2.3rc1',
+      '1.2.3.dev1',
+      'foo/v1.2.3',
+      'V1.2.3',
+      '1.2.3 (hotfix)',
+      '1.2.3-rc 1',
+      '1.2.3-rc/1',
+      '1.2.3-',
+      '1.2.3+',
+      'release 1.2.3',
+    ];
+    for (const input of invalid) {
+      it(`rejects ${JSON.stringify(input)}`, () => {
+        expect(() => Version.parseReleaseAs(input)).to.throw(
+          'invalid Release-As version'
+        );
+      });
+    }
+  });
   describe('compare', () => {
     it('should handle pre-release versions', () => {
       const comparison = Version.parse('1.2.3').compare(
