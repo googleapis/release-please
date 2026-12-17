@@ -28,6 +28,7 @@ import {PullRequestTitle} from '../util/pull-request-title';
 import {BranchName} from '../util/branch-name';
 import {PullRequestBody} from '../util/pull-request-body';
 import {GitHubFileContents} from '@google-automations/git-file-utils';
+import * as semver from 'semver';
 import {FileNotFoundError} from '../errors';
 import {BumpReleaseOptions} from '../strategy';
 
@@ -123,7 +124,7 @@ export class PHPYoshi extends BaseStrategy {
           composer,
         };
         const newVersion = versionOverrides[directory]
-          ? Version.parse(versionOverrides[directory])
+          ? parseVersionOverride(directory, versionOverrides[directory])
           : await this.versioningStrategy.bump(
               Version.parse(contents.parsedContent),
               splitCommits[directory]
@@ -299,12 +300,38 @@ function parseVersionOverrides(body: string): {[key: string]: string} {
       .trim();
     if (overrideMessage) {
       overrideMessage.split('\n').forEach(line => {
+        if (!line.trim()) {
+          return;
+        }
         const [directory, version] = line.split(':');
+        if (version === undefined) {
+          throw new Error(
+            `invalid version override line: ${JSON.stringify(line.trim())}. ` +
+              'Expected "<directory>: <version>"'
+          );
+        }
         versionOverrides[directory.trim()] = version.trim();
       });
     }
   }
   return versionOverrides;
+}
+
+/**
+ * Parse a version from a 'BEGIN_VERSION_OVERRIDE' section. The whole value
+ * must be a SemVer version, optionally prefixed with `v`.
+ *
+ * @throws {Error} if the value is not a SemVer version
+ */
+function parseVersionOverride(directory: string, version: string): Version {
+  if (semver.valid(version) === null) {
+    throw new Error(
+      `invalid version override for ${directory}: ${JSON.stringify(
+        version
+      )}. ` + 'Expected a SemVer version such as 1.2.3 or 1.2.3-rc.1'
+    );
+  }
+  return Version.parse(version.replace(/^v/, ''));
 }
 
 function updatePHPChangelogEntry(
