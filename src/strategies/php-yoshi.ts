@@ -304,7 +304,7 @@ function parseVersionOverrides(body: string): {[key: string]: string} {
           return;
         }
         const [directory, version] = line.split(':');
-        if (version === undefined) {
+        if (version === undefined || !version.trim()) {
           throw new Error(
             `invalid version override line: ${JSON.stringify(line.trim())}. ` +
               'Expected "<directory>: <version>"'

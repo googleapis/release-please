@@ -390,6 +390,31 @@ describe('PHPYoshi', () => {
         /invalid version override line: "Client1 1.3.0"/
       );
     });
+    it('rejects a version override line without a version', async () => {
+      for (const line of ['Client1:', 'Client1:   ']) {
+        const commit = buildMockCommit('chore: some commit');
+        commit.pullRequest = {
+          headBranchName: 'fix-something',
+          baseBranchName: 'main',
+          number: 123,
+          title: 'chore: some commit',
+          labels: [],
+          files: [],
+          body: `BEGIN_VERSION_OVERRIDE\n${line}\nClient2: 2.1.0\nEND_VERSION_OVERRIDE`,
+        };
+        const strategy = new PHPYoshi({
+          targetBranch: 'main',
+          github,
+        });
+        await assert.rejects(
+          strategy.buildReleasePullRequest([
+            ...commits,
+            ...parseConventionalCommits([commit]),
+          ]),
+          /invalid version override line: "Client1:"/
+        );
+      }
+    });
     it('ignores an invalid version override for an unchanged directory', async () => {
       const commit = buildMockCommit('chore: some commit');
       commit.pullRequest = {
