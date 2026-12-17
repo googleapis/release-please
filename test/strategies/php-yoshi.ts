@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import * as assert from 'assert';
 import {describe, it, afterEach, beforeEach} from 'mocha';
 import {expect} from 'chai';
 import {GitHub} from '../../src/github';
@@ -290,6 +291,150 @@ describe('PHPYoshi', () => {
       const client2Version = assertHasUpdate(updates, 'Client2/VERSION');
       expect(client1Version.updater.updateContent('')).to.eql('1.3.0\n');
       expect(client2Version.updater.updateContent('')).to.eql('2.0.0-RC1\n');
+    });
+    it('accepts a version override with a leading v', async () => {
+      const commit = buildMockCommit('chore: some commit');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'chore: some commit',
+        labels: [],
+        files: [],
+        body: 'BEGIN_VERSION_OVERRIDE\nClient1: v1.3.0\nEND_VERSION_OVERRIDE',
+      };
+      commits.push(...parseConventionalCommits([commit]));
+
+      const strategy = new PHPYoshi({
+        targetBranch: 'main',
+        github,
+      });
+
+      const release = await strategy.buildReleasePullRequest(commits);
+      const client1Version = assertHasUpdate(
+        release!.updates,
+        'Client1/VERSION'
+      );
+      expect(client1Version.updater.updateContent('')).to.eql('1.3.0\n');
+    });
+    it('rejects a version override that is not a version', async () => {
+      for (const version of ['1.3.0rc1', '1.3', '1.3.0 beta', 'next']) {
+        const commit = buildMockCommit('chore: some commit');
+        commit.pullRequest = {
+          headBranchName: 'fix-something',
+          baseBranchName: 'main',
+          number: 123,
+          title: 'chore: some commit',
+          labels: [],
+          files: [],
+          body: `BEGIN_VERSION_OVERRIDE\nClient1: ${version}\nEND_VERSION_OVERRIDE`,
+        };
+        const strategy = new PHPYoshi({
+          targetBranch: 'main',
+          github,
+        });
+        await assert.rejects(
+          strategy.buildReleasePullRequest([
+            ...commits,
+            ...parseConventionalCommits([commit]),
+          ]),
+          new RegExp(`invalid version override for Client1: "${version}"`)
+        );
+      }
+    });
+    it('ignores blank lines in a version override', async () => {
+      const commit = buildMockCommit('chore: some commit');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'chore: some commit',
+        labels: [],
+        files: [],
+        body: 'BEGIN_VERSION_OVERRIDE\nClient1: 1.3.0\n\nClient2: 2.1.0\r\nEND_VERSION_OVERRIDE',
+      };
+      commits.push(...parseConventionalCommits([commit]));
+
+      const strategy = new PHPYoshi({
+        targetBranch: 'main',
+        github,
+      });
+
+      const release = await strategy.buildReleasePullRequest(commits);
+      const updates = release!.updates;
+      const client1Version = assertHasUpdate(updates, 'Client1/VERSION');
+      const client2Version = assertHasUpdate(updates, 'Client2/VERSION');
+      expect(client1Version.updater.updateContent('')).to.eql('1.3.0\n');
+      expect(client2Version.updater.updateContent('')).to.eql('2.1.0\n');
+    });
+    it('rejects a version override line without a colon', async () => {
+      const commit = buildMockCommit('chore: some commit');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'chore: some commit',
+        labels: [],
+        files: [],
+        body: 'BEGIN_VERSION_OVERRIDE\nClient1 1.3.0\nEND_VERSION_OVERRIDE',
+      };
+      const strategy = new PHPYoshi({
+        targetBranch: 'main',
+        github,
+      });
+      await assert.rejects(
+        strategy.buildReleasePullRequest([
+          ...commits,
+          ...parseConventionalCommits([commit]),
+        ]),
+        /invalid version override line: "Client1 1.3.0"/
+      );
+    });
+    it('rejects a version override line without a version', async () => {
+      for (const line of ['Client1:', 'Client1:   ']) {
+        const commit = buildMockCommit('chore: some commit');
+        commit.pullRequest = {
+          headBranchName: 'fix-something',
+          baseBranchName: 'main',
+          number: 123,
+          title: 'chore: some commit',
+          labels: [],
+          files: [],
+          body: `BEGIN_VERSION_OVERRIDE\n${line}\nClient2: 2.1.0\nEND_VERSION_OVERRIDE`,
+        };
+        const strategy = new PHPYoshi({
+          targetBranch: 'main',
+          github,
+        });
+        await assert.rejects(
+          strategy.buildReleasePullRequest([
+            ...commits,
+            ...parseConventionalCommits([commit]),
+          ]),
+          /invalid version override line: "Client1:"/
+        );
+      }
+    });
+    it('ignores an invalid version override for an unchanged directory', async () => {
+      const commit = buildMockCommit('chore: some commit');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'chore: some commit',
+        labels: [],
+        files: [],
+        body: 'BEGIN_VERSION_OVERRIDE\nOtherClient: next\nEND_VERSION_OVERRIDE',
+      };
+      commits.push(...parseConventionalCommits([commit]));
+
+      const strategy = new PHPYoshi({
+        targetBranch: 'main',
+        github,
+      });
+
+      const release = await strategy.buildReleasePullRequest(commits);
+      assertHasUpdate(release!.updates, 'Client1/VERSION');
     });
   });
   describe('buildRelease', () => {
