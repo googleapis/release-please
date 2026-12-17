@@ -447,6 +447,24 @@ describe('removePullRequestOverrides', () => {
     );
   });
 
+  it('removes a marker that is formed by removing a section', () => {
+    const bodies = [
+      // removing the inner commit section joins the text around it
+      'BEGIN_COMMIT_BEGIN_COMMIT_OVERRIDEEND_COMMIT_OVERRIDEOVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE',
+      // removing the version section joins the text around it
+      'BEGIN_COMMIT_BEGIN_VERSION_OVERRIDEEND_VERSION_OVERRIDEOVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE',
+      'BEGIN_VERSION_BEGIN_COMMIT_OVERRIDEEND_COMMIT_OVERRIDEOVERRIDE\nClient1: 1.3.0\nEND_VERSION_OVERRIDE',
+    ];
+    for (const body of bodies) {
+      const result = removePullRequestOverrides(commitWithBody(body));
+      expect(result.pullRequest!.body).to.not.include('BEGIN_COMMIT_OVERRIDE');
+      expect(result.pullRequest!.body).to.not.include('BEGIN_VERSION_OVERRIDE');
+      const conventionalCommits = parseConventionalCommits([result]);
+      expect(conventionalCommits).lengthOf(1);
+      expect(conventionalCommits[0].bareMessage).to.eql('some commit');
+    }
+  });
+
   it('does not modify the input commit', () => {
     const body = 'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
     const commit = commitWithBody(body);

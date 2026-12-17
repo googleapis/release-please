@@ -508,14 +508,20 @@ export function removePullRequestOverrides(commit: Commit): Commit {
     return commit;
   }
   let body = commit.pullRequest.body;
-  for (const {begin, end} of PULL_REQUEST_OVERRIDES) {
-    const [head, ...sections] = body.split(begin);
-    // Keep only the text after the end marker of each section. A section
-    // without an end marker runs to the end of the body.
-    body =
-      head +
-      sections.map(section => section.split(end).slice(1).join(end)).join('');
-  }
+  let previous: string;
+  // Removing a section can join the text around it into a new begin marker,
+  // so repeat until a pass changes nothing. No begin marker is left then.
+  do {
+    previous = body;
+    for (const {begin, end} of PULL_REQUEST_OVERRIDES) {
+      const [head, ...sections] = body.split(begin);
+      // Keep only the text after the end marker of each section. A section
+      // without an end marker runs to the end of the body.
+      body =
+        head +
+        sections.map(section => section.split(end).slice(1).join(end)).join('');
+    }
+  } while (body !== previous);
   if (body === commit.pullRequest.body) {
     return commit;
   }
