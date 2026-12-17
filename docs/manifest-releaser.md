@@ -291,6 +291,12 @@ defaults (those are documented in comments)
   // absence defaults to false, causing calls to be issued concurrently.
   "sequential-calls": false,
 
+  // ignore `BEGIN_COMMIT_OVERRIDE` and `BEGIN_VERSION_OVERRIDE` sections in the
+  // body of merged pull requests, so that commit messages and versions can
+  // only come from the commits themselves.
+  // absence defaults to false, causing override sections to be used.
+  "ignore-pull-request-overrides": false,
+
 
   // per package configuration: at least one entry required.
   // the key is the relative path from the repo root to the folder that contains

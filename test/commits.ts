@@ -15,7 +15,11 @@
 import {describe, it} from 'mocha';
 
 import {expect} from 'chai';
-import {parseConventionalCommits, ConventionalCommit} from '../src/commit';
+import {
+  parseConventionalCommits,
+  removePullRequestOverrides,
+  ConventionalCommit,
+} from '../src/commit';
 import {buildCommitFromFixture, buildMockCommit} from './helpers';
 
 describe('parseConventionalCommits', () => {
@@ -388,6 +392,67 @@ describe('parseConventionalCommits', () => {
   //   expect(conventionalCommits[0].type).to.equal('docs');
   //   expect(conventionalCommits[0].scope).is.null;
   // });
+});
+
+describe('removePullRequestOverrides', () => {
+  function commitWithBody(body: string) {
+    const commit = buildMockCommit('chore: some commit');
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+    return commit;
+  }
+
+  it('returns a commit without a pull request unchanged', () => {
+    const commit = buildMockCommit('chore: some commit');
+    expect(removePullRequestOverrides(commit)).to.equal(commit);
+  });
+
+  it('returns a commit without override sections unchanged', () => {
+    const commit = commitWithBody('Some description');
+    expect(removePullRequestOverrides(commit)).to.equal(commit);
+  });
+
+  it('removes a commit override section', () => {
+    const commit = commitWithBody(
+      'Before\nBEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE\nAfter'
+    );
+    const result = removePullRequestOverrides(commit);
+    expect(result.pullRequest!.body).to.eql('Before\n\nAfter');
+    const conventionalCommits = parseConventionalCommits([result]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('chore');
+    expect(conventionalCommits[0].bareMessage).to.eql('some commit');
+  });
+
+  it('removes a version override section', () => {
+    const commit = commitWithBody(
+      'BEGIN_VERSION_OVERRIDE\nClient1: 1.3.0\nEND_VERSION_OVERRIDE'
+    );
+    expect(removePullRequestOverrides(commit).pullRequest!.body).to.eql('');
+  });
+
+  it('removes every section, including one without an end marker', () => {
+    const commit = commitWithBody(
+      'BEGIN_COMMIT_OVERRIDE\nfix: one\nEND_COMMIT_OVERRIDE\nBetween\nBEGIN_COMMIT_OVERRIDE\nfix: two'
+    );
+    expect(removePullRequestOverrides(commit).pullRequest!.body).to.eql(
+      '\nBetween\n'
+    );
+  });
+
+  it('does not modify the input commit', () => {
+    const body = 'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
+    const commit = commitWithBody(body);
+    removePullRequestOverrides(commit);
+    expect(commit.pullRequest!.body).to.eql(body);
+  });
 });
 
 function assertHasCommit(

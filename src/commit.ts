@@ -489,6 +489,39 @@ export function parseConventionalCommits(
   return conventionalCommits;
 }
 
+const PULL_REQUEST_OVERRIDES = [
+  {begin: 'BEGIN_COMMIT_OVERRIDE', end: 'END_COMMIT_OVERRIDE'},
+  {begin: 'BEGIN_VERSION_OVERRIDE', end: 'END_VERSION_OVERRIDE'},
+];
+
+/**
+ * Returns the commit with any override sections removed from its pull
+ * request body, so that the commit message and versions can only come from
+ * the commit itself.
+ *
+ * @param {Commit} commit The input commit
+ * @returns {Commit} The same commit if it has no override sections, otherwise
+ *   a copy without them.
+ */
+export function removePullRequestOverrides(commit: Commit): Commit {
+  if (!commit.pullRequest) {
+    return commit;
+  }
+  let body = commit.pullRequest.body;
+  for (const {begin, end} of PULL_REQUEST_OVERRIDES) {
+    const [head, ...sections] = body.split(begin);
+    // Keep only the text after the end marker of each section. A section
+    // without an end marker runs to the end of the body.
+    body =
+      head +
+      sections.map(section => section.split(end).slice(1).join(end)).join('');
+  }
+  if (body === commit.pullRequest.body) {
+    return commit;
+  }
+  return {...commit, pullRequest: {...commit.pullRequest, body}};
+}
+
 function preprocessCommitMessage(commit: Commit): string {
   // look for 'BEGIN_COMMIT_OVERRIDE' section of pull request body
   if (commit.pullRequest) {

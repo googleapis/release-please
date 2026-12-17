@@ -1,0 +1,8 @@
+{
+  "ignore-pull-request-overrides": true,
+  "packages": {
+    ".": {
+      "release-type": "simple"
+    }
+  }
+}
