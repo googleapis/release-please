@@ -697,11 +697,25 @@ export class Manifest {
         pullRequest: commit.pullRequest,
         author: commit.author,
       };
-      commits.push(
-        this.ignorePullRequestOverrides
-          ? removePullRequestOverrides(collectedCommit)
-          : collectedCommit
-      );
+      if (
+        this.ignorePullRequestOverrides ||
+        commit.pullRequest?.untrustedBodyEdit
+      ) {
+        const withoutOverrides = removePullRequestOverrides(collectedCommit);
+        if (
+          withoutOverrides !== collectedCommit &&
+          !this.ignorePullRequestOverrides
+        ) {
+          this.logger.warn(
+            `Ignoring override sections in pull request #${commit.pullRequest?.number}: ` +
+              'its body was last edited after it was merged, by an author ' +
+              'who is not a member or collaborator of the repository'
+          );
+        }
+        commits.push(withoutOverrides);
+      } else {
+        commits.push(collectedCommit);
+      }
     }
 
     if (releaseCommitsFound < expectedShas) {

@@ -104,6 +104,11 @@ interface GraphQLPullRequest {
   mergeCommit?: {
     oid: string;
   };
+  mergedAt?: string | null;
+  lastEditedAt?: string | null;
+  authorAssociation?: string | null;
+  author?: {login: string} | null;
+  editor?: {login: string} | null;
   files: {
     nodes: {
       path: string;
@@ -122,6 +127,56 @@ interface CommitHistory {
   data: Commit[];
 }
 
+const TRUSTED_AUTHOR_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+const PULL_REQUEST_EDIT_FIELDS = `mergedAt
+                      lastEditedAt
+                      authorAssociation
+                      author {
+                        login
+                      }
+                      editor {
+                        login
+                      }`;
+
+/**
+ * Whether the body of a pull request was last edited after it was merged, by
+ * its author, when the author is not an owner, member or collaborator of the
+ * repository. Anyone else who can edit the body has access to the repository.
+ *
+ * @returns {boolean | undefined} undefined if the pull request does not carry
+ *   the fields needed to tell.
+ */
+export function isUntrustedBodyEdit(pullRequest: {
+  mergedAt?: string | null;
+  lastEditedAt?: string | null;
+  authorAssociation?: string | null;
+  author?: {login: string} | null;
+  editor?: {login: string} | null;
+}): boolean | undefined {
+  const {mergedAt, lastEditedAt, authorAssociation, author, editor} =
+    pullRequest;
+  if (!mergedAt || !authorAssociation || !author) {
+    return undefined;
+  }
+  if (!lastEditedAt || !editor) {
+    // never edited
+    return false;
+  }
+  return (
+    new Date(lastEditedAt).getTime() > new Date(mergedAt).getTime() &&
+    editor.login === author.login &&
+    !TRUSTED_AUTHOR_ASSOCIATIONS.includes(authorAssociation)
+  );
+}
+
+// Leaves the field out when it could not be determined.
+function untrustedBodyEditField(pullRequest: GraphQLPullRequest): {
+  untrustedBodyEdit?: boolean;
+} {
+  const untrustedBodyEdit = isUntrustedBodyEdit(pullRequest);
+  return untrustedBodyEdit === undefined ? {} : {untrustedBodyEdit};
+}
+
 type CommitIteratorOptions = ScmCommitIteratorOptions;
 type ReleaseIteratorOptions = ScmReleaseIteratorOptions;
 type TagIteratorOptions = ScmTagIteratorOptions;
@@ -137,6 +192,7 @@ export class GitHub implements Scm {
   readonly repository: Repository;
   private octokit: OctokitType;
   private graphql: Function;
+  private pullRequestEditFieldsUnavailable = false;
   private fileCache: RepositoryFileCache;
   private logger: Logger;
   private gitHubApi: GitHubApi;
@@ -246,7 +302,9 @@ export class GitHub implements Scm {
     this.logger.debug(
       `Fetching merge commits on branch ${targetBranch} with cursor: ${cursor}`
     );
-    const query = `query pullRequestsSince($owner: String!, $repo: String!, $num: Int!, $maxFilesChanged: Int, $targetBranch: String!, $cursor: String) {
+    const buildQuery = (
+      editFields: string
+    ) => `query pullRequestsSince($owner: String!, $repo: String!, $num: Int!, $maxFilesChanged: Int, $targetBranch: String!, $cursor: String) {
       repository(owner: $owner, name: $repo) {
         ref(qualifiedName: $targetBranch) {
           target {
@@ -265,6 +323,7 @@ export class GitHub implements Scm {
                         }
                       }
                       body
+                      ${editFields}
                       mergeCommit {
                         oid
                       }
@@ -307,10 +366,37 @@ export class GitHub implements Scm {
       targetBranch,
       maxFilesChanged: 100, // max is 100
     };
-    const response = await this.graphqlRequest({
-      query,
-      ...params,
-    });
+    let query = buildQuery(
+      this.pullRequestEditFieldsUnavailable ? '' : PULL_REQUEST_EDIT_FIELDS
+    );
+    let response;
+    try {
+      response = await this.graphqlRequest({
+        query,
+        ...params,
+      });
+    } catch (err) {
+      if (
+        this.pullRequestEditFieldsUnavailable ||
+        (err as Error).name !== 'GraphqlResponseError'
+      ) {
+        throw err;
+      }
+      // The fields are only used to decide whether to ignore override
+      // sections, so carry on without them.
+      this.logger.warn(
+        'Could not fetch pull request edit information; override sections ' +
+          `in pull request bodies will be used as they are: ${
+            (err as Error).message
+          }`
+      );
+      this.pullRequestEditFieldsUnavailable = true;
+      query = buildQuery('');
+      response = await this.graphqlRequest({
+        query,
+        ...params,
+      });
+    }
 
     if (!response) {
       this.logger.warn(
@@ -382,6 +468,7 @@ export class GitHub implements Scm {
           body: pullRequest.body,
           labels: pullRequest.labels.nodes.map(node => node.name),
           files: (pullRequest.files?.nodes || []).map(node => node.path),
+          ...untrustedBodyEditField(pullRequest),
         };
       }
       if (mergePullRequest) {

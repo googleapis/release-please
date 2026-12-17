@@ -137,6 +137,10 @@ commit message instead of the merged commit message.
 release-please does not know which commit(s) to apply the override to. [We
 recommend using squash-merge instead](#linear-git-commit-history-use-squash-merge).
 
+An override section is not used if the body of the pull request was last
+changed after the merge by its author, and the author is not a member or
+collaborator of the repository.
+
 To ignore override sections, so that commit messages can only come from the
 commits themselves, set `"ignore-pull-request-overrides": true` in your
 [manifest config](docs/manifest-releaser.md).

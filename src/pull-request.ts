@@ -22,4 +22,8 @@ export interface PullRequest {
   readonly labels: string[];
   readonly files: string[];
   readonly sha?: string;
+  // True if the body was last edited after the pull request was merged, by
+  // its author, and the author is not an owner, member or collaborator of the
+  // repository. Unset if that could not be determined.
+  readonly untrustedBodyEdit?: boolean;
 }

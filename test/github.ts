@@ -23,7 +23,7 @@ import * as snapshot from 'snap-shot-it';
 import * as sinon from 'sinon';
 import * as codeSuggester from '../src/util/code-suggester';
 
-import {GitHub, GitHubRelease} from '../src/github';
+import {GitHub, GitHubRelease, isUntrustedBodyEdit} from '../src/github';
 import {GitHubApi, GH_API_URL} from '../src/github-api';
 import {PullRequest} from '../src/pull-request';
 import {TagName} from '../src/util/tag-name';
@@ -46,6 +46,54 @@ const fetch = require('node-fetch');
 
 const fixturesPath = './test/fixtures';
 const sandbox = sinon.createSandbox();
+
+describe('isUntrustedBodyEdit', () => {
+  const edited = {
+    mergedAt: '2026-01-02T00:00:00Z',
+    lastEditedAt: '2026-01-03T00:00:00Z',
+    authorAssociation: 'CONTRIBUTOR',
+    author: {login: 'author'},
+    editor: {login: 'author'},
+  };
+  it('is true for an edit after merge by an outside author', () => {
+    expect(isUntrustedBodyEdit(edited)).to.be.true;
+    expect(isUntrustedBodyEdit({...edited, authorAssociation: 'NONE'})).to.be
+      .true;
+    expect(
+      isUntrustedBodyEdit({
+        ...edited,
+        authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
+      })
+    ).to.be.true;
+  });
+  it('is false for an owner, member or collaborator', () => {
+    for (const authorAssociation of ['OWNER', 'MEMBER', 'COLLABORATOR']) {
+      expect(isUntrustedBodyEdit({...edited, authorAssociation})).to.be.false;
+    }
+  });
+  it('is false when someone other than the author made the last edit', () => {
+    expect(isUntrustedBodyEdit({...edited, editor: {login: 'maintainer'}})).to
+      .be.false;
+  });
+  it('is false for an edit before the merge', () => {
+    expect(
+      isUntrustedBodyEdit({...edited, lastEditedAt: '2026-01-01T00:00:00Z'})
+    ).to.be.false;
+    expect(isUntrustedBodyEdit({...edited, lastEditedAt: edited.mergedAt})).to
+      .be.false;
+  });
+  it('is false for a body that was never edited', () => {
+    expect(isUntrustedBodyEdit({...edited, lastEditedAt: null, editor: null}))
+      .to.be.false;
+  });
+  it('is undefined when the fields are missing', () => {
+    expect(isUntrustedBodyEdit({})).to.be.undefined;
+    expect(isUntrustedBodyEdit({...edited, mergedAt: null})).to.be.undefined;
+    expect(isUntrustedBodyEdit({...edited, authorAssociation: undefined})).to.be
+      .undefined;
+    expect(isUntrustedBodyEdit({...edited, author: null})).to.be.undefined;
+  });
+});
 
 describe('GitHub', () => {
   let github: GitHub;
@@ -391,6 +439,86 @@ describe('GitHub', () => {
       );
       expect(commitsSinceSha.length).to.eql(1);
       snapshot(commitsSinceSha);
+      req.done();
+    });
+
+    it('marks a body edited after merge by an outside author', async () => {
+      const graphql = JSON.parse(
+        readFileSync(resolve(fixturesPath, 'commits-since.json'), 'utf8')
+      );
+      const nodes = graphql.repository.ref.target.history.nodes;
+      const pullRequests = nodes.flatMap(
+        (node: {associatedPullRequests: {nodes: object[]}}) =>
+          node.associatedPullRequests.nodes
+      );
+      expect(pullRequests.length).to.be.greaterThan(1);
+      Object.assign(pullRequests[0], {
+        mergedAt: '2026-01-02T00:00:00Z',
+        lastEditedAt: '2026-01-03T00:00:00Z',
+        authorAssociation: 'CONTRIBUTOR',
+        author: {login: 'outsider'},
+        editor: {login: 'outsider'},
+      });
+      Object.assign(pullRequests[1], {
+        mergedAt: '2026-01-02T00:00:00Z',
+        lastEditedAt: '2026-01-03T00:00:00Z',
+        authorAssociation: 'MEMBER',
+        author: {login: 'maintainer'},
+        editor: {login: 'maintainer'},
+      });
+      let requestBody = '';
+      req
+        .post('/graphql', body => {
+          requestBody = JSON.stringify(body);
+          return true;
+        })
+        .reply(200, {data: graphql});
+      const commits: Commit[] = [];
+      for await (const commit of github.mergeCommitIterator('main', {
+        maxResults: 100,
+      })) {
+        commits.push(commit);
+      }
+      expect(requestBody).to.include('lastEditedAt');
+      const marked = commits
+        .map(commit => commit.pullRequest?.untrustedBodyEdit)
+        .filter(value => value !== undefined);
+      expect(marked).to.include(true);
+      expect(marked).to.include(false);
+      req.done();
+    });
+
+    it('fetches commits without edit information if GitHub rejects it', async () => {
+      const graphql = JSON.parse(
+        readFileSync(resolve(fixturesPath, 'commits-since.json'), 'utf8')
+      );
+      const requestBodies: string[] = [];
+      req
+        .post('/graphql', body => {
+          requestBodies.push(JSON.stringify(body));
+          return true;
+        })
+        .reply(200, {
+          errors: [{message: "Field 'lastEditedAt' doesn't exist"}],
+        })
+        .post('/graphql', body => {
+          requestBodies.push(JSON.stringify(body));
+          return true;
+        })
+        .reply(200, {data: graphql});
+      const commits: Commit[] = [];
+      for await (const commit of github.mergeCommitIterator('main', {
+        maxResults: 100,
+      })) {
+        commits.push(commit);
+      }
+      expect(commits.length).to.be.greaterThan(0);
+      expect(requestBodies).lengthOf(2);
+      expect(requestBodies[0]).to.include('lastEditedAt');
+      expect(requestBodies[1]).to.not.include('lastEditedAt');
+      for (const commit of commits) {
+        expect(commit.pullRequest?.untrustedBodyEdit).to.be.undefined;
+      }
       req.done();
     });
 
