@@ -447,6 +447,10 @@
           "description": "Whether to open pull requests/releases sequentially rather than concurrently. If you have many components, you may want to set this to avoid secondary rate limits.",
           "type": "boolean"
         },
+        "ignore-pull-request-overrides": {
+          "description": "Whether to ignore BEGIN_COMMIT_OVERRIDE and BEGIN_VERSION_OVERRIDE sections in the body of merged pull requests, so that commit messages and versions can only come from the commits themselves. Defaults to `false`.",
+          "type": "boolean"
+        },
         "label": {
           "description": "Comma-separated list of labels to add to newly opened pull request. These are used to identify release pull requests.",
           "type": "string"
@@ -476,6 +480,7 @@
     "commit-search-depth": true,
     "commit-batch-size": true,
     "sequential-calls": true,
+    "ignore-pull-request-overrides": true,
     "release-type": true,
     "bump-minor-pre-major": true,
     "bump-patch-for-minor-pre-major": true,

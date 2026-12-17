@@ -15,7 +15,11 @@
 import {ChangelogSection} from './changelog-notes';
 import {Scm, ScmRelease, ScmTag} from './scm';
 import {Version, VersionsMap} from './version';
-import {Commit, parseConventionalCommits} from './commit';
+import {
+  Commit,
+  parseConventionalCommits,
+  removePullRequestOverrides,
+} from './commit';
 import {PullRequest} from './pull-request';
 import {logger as defaultLogger, Logger} from './util/logger';
 import {CommitSplit} from './util/commit-split';
@@ -213,6 +217,7 @@ export interface ManifestOptions {
   snapshotLabels?: string[];
   skipLabeling?: boolean;
   sequentialCalls?: boolean;
+  ignorePullRequestOverrides?: boolean;
   draft?: boolean;
   prerelease?: boolean;
   draftPullRequest?: boolean;
@@ -278,6 +283,7 @@ export interface ManifestConfig extends ReleaserConfigJson {
   'commit-search-depth'?: number;
   'commit-batch-size'?: number;
   'sequential-calls'?: boolean;
+  'ignore-pull-request-overrides'?: boolean;
   'always-update'?: boolean;
 }
 // path => version
@@ -322,6 +328,7 @@ export class Manifest {
   private labels: string[];
   private skipLabeling?: boolean;
   private sequentialCalls?: boolean;
+  readonly ignorePullRequestOverrides: boolean;
   private releaseLabels: string[];
   private snapshotLabels: string[];
   readonly plugins: ManifestPlugin[];
@@ -359,6 +366,9 @@ export class Manifest {
    *   requests instead of a single manifest release pull request
    * @param {boolean} manifestOptions.alwaysUpdate If true, always updates pull requests instead of
    *   only when the release notes change
+   * @param {boolean} manifestOptions.ignorePullRequestOverrides If true, ignore
+   *   BEGIN_COMMIT_OVERRIDE and BEGIN_VERSION_OVERRIDE sections in pull request bodies.
+   *   Defaults to `false`
    * @param {PluginType[]} manifestOptions.plugins Any plugins to use for this repository
    * @param {boolean} manifestOptions.fork If true, create pull requests from a fork. Defaults
    *   to `false`
@@ -394,6 +404,8 @@ export class Manifest {
     this.labels = manifestOptions?.labels || DEFAULT_LABELS;
     this.skipLabeling = manifestOptions?.skipLabeling || false;
     this.sequentialCalls = manifestOptions?.sequentialCalls || false;
+    this.ignorePullRequestOverrides =
+      manifestOptions?.ignorePullRequestOverrides || false;
     this.snapshotLabels =
       manifestOptions?.snapshotLabels || DEFAULT_SNAPSHOT_LABELS;
     this.bootstrapSha = manifestOptions?.bootstrapSha;
@@ -480,6 +492,9 @@ export class Manifest {
    *   plugin
    * @param {boolean} manifestOptions.separatePullRequests If true, create separate pull
    *   requests instead of a single manifest release pull request
+   * @param {boolean} manifestOptions.ignorePullRequestOverrides If true, ignore
+   *   BEGIN_COMMIT_OVERRIDE and BEGIN_VERSION_OVERRIDE sections in pull request bodies.
+   *   Defaults to `false`
    * @param {PluginType[]} manifestOptions.plugins Any plugins to use for this repository
    * @param {boolean} manifestOptions.fork If true, create pull requests from a fork. Defaults
    *   to `false`
@@ -675,13 +690,18 @@ export class Manifest {
         // found enough commits
         break;
       }
-      commits.push({
+      const collectedCommit: Commit = {
         sha: commit.sha,
         message: commit.message,
         files: commit.files,
         pullRequest: commit.pullRequest,
         author: commit.author,
-      });
+      };
+      commits.push(
+        this.ignorePullRequestOverrides
+          ? removePullRequestOverrides(collectedCommit)
+          : collectedCommit
+      );
     }
 
     if (releaseCommitsFound < expectedShas) {
@@ -1489,6 +1509,7 @@ async function parseConfig(
     commitSearchDepth: config['commit-search-depth'],
     commitBatchSize: config['commit-batch-size'],
     sequentialCalls: config['sequential-calls'],
+    ignorePullRequestOverrides: config['ignore-pull-request-overrides'],
   };
   return {config: repositoryConfig, options: manifestOptions};
 }

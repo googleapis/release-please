@@ -677,6 +677,32 @@ describe('Manifest', () => {
       expect(manifest.releaseSearchDepth).to.eql(10);
       expect(manifest.commitSearchDepth).to.eql(50);
     });
+    it('should read ignore-pull-request-overrides from manifest', async () => {
+      const getFileContentsStub = sandbox.stub(
+        github,
+        'getFileContentsOnBranch'
+      );
+      getFileContentsStub
+        .withArgs('release-please-config.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/config/ignore-pull-request-overrides.json'
+          )
+        )
+        .withArgs('.release-please-manifest.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/versions/versions.json'
+          )
+        );
+      const manifest = await Manifest.fromManifest(
+        github,
+        github.repository.defaultBranch
+      );
+      expect(manifest.ignorePullRequestOverrides).to.be.true;
+    });
 
     it('should read changelog host from manifest', async () => {
       const getFileContentsStub = sandbox.stub(
@@ -3200,6 +3226,70 @@ describe('Manifest', () => {
       expect(pullRequests).lengthOf(1);
       const pullRequest = pullRequests[0];
       safeSnapshot(pullRequest.body.toString());
+    });
+
+    it('should ignore a commit message override when configured', async () => {
+      mockReleases(sandbox, github, [
+        {
+          id: 123456,
+          sha: 'abc123',
+          tagName: 'v1.0.0',
+          url: 'https://github.com/fake-owner/fake-repo/releases/tag/v1.0.0',
+        },
+      ]);
+      mockCommits(sandbox, github, [
+        {
+          sha: 'def456',
+          message: 'fix: some bugfix',
+          files: [],
+          pullRequest: {
+            headBranchName: 'fix-1',
+            baseBranchName: 'main',
+            number: 123,
+            title: 'fix: some bugfix',
+            body: 'BEGIN_COMMIT_OVERRIDE\nfix: real fix message\n\nRelease-As: 3.0.0\nEND_COMMIT_OVERRIDE',
+            labels: [],
+            files: [],
+            sha: 'abc123',
+          },
+        },
+        {
+          sha: 'abc123',
+          message: 'chore: release 1.0.0',
+          files: [],
+          pullRequest: {
+            headBranchName: 'release-please/branches/main',
+            baseBranchName: 'main',
+            number: 123,
+            title: 'chore: release 1.0.0',
+            body: '',
+            labels: [],
+            files: [],
+            sha: 'abc123',
+          },
+        },
+      ]);
+      const manifest = new Manifest(
+        github,
+        'main',
+        {
+          '.': {
+            releaseType: 'simple',
+          },
+        },
+        {
+          '.': Version.parse('1.0.0'),
+        },
+        {
+          ignorePullRequestOverrides: true,
+        }
+      );
+      const pullRequests = await manifest.buildPullRequests();
+      expect(pullRequests).lengthOf(1);
+      const pullRequest = pullRequests[0];
+      expect(pullRequest.version?.toString()).to.eql('1.0.1');
+      expect(pullRequest.body.toString()).to.include('some bugfix');
+      expect(pullRequest.body.toString()).to.not.include('real fix message');
     });
 
     describe('with plugins', () => {
