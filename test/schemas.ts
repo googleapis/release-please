@@ -52,6 +52,16 @@ describe('schemas', () => {
       });
     }
 
+    it('requires packages or extends', () => {
+      const result = configValidator({'release-type': 'node'});
+      expect(result).to.be.false;
+    });
+
+    it('rejects an empty extends', () => {
+      const result = configValidator({extends: ''});
+      expect(result).to.be.false;
+    });
+
     it('rejects extra properties', () => {
       const config = {
         extraField: 'foo',

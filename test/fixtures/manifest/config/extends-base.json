@@ -1,0 +1,11 @@
+{
+  "release-type": "node",
+  "bump-minor-pre-major": true,
+  "plugins": ["node-workspace"],
+  "packages": {
+    "packages/a": {},
+    "packages/b": {
+      "component": "b"
+    }
+  }
+}
