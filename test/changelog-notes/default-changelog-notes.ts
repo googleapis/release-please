@@ -348,8 +348,97 @@ describe('DefaultChangelogNotes', () => {
           includeCommitAuthors: true,
         });
         expect(notes).to.is.string;
-        expect(notes).to.include('@testuser');
+        expect(notes).to.include('(@testuser)');
+        expect(notes).not.to.include('https://github.com/testuser');
         safeSnapshot(notes);
+      });
+      for (const username of ['asetch_cisco', 'Test-User']) {
+        it(`should preserve the native author mention for ${username}`, async () => {
+          const commits = parseConventionalCommits([
+            {
+              sha: 'sha1',
+              message: 'fix: some bug (#42)',
+              author: {name: 'Test User', username},
+            },
+          ]);
+          const notes = await new DefaultChangelogNotes().buildNotes(commits, {
+            ...notesOptions,
+            includeCommitAuthors: true,
+          });
+          expect(notes).to.include(`(@${username})`);
+          expect(notes).not.to.include('[@');
+          expect(notes).to.include(
+            '([#42](https://github.com/googleapis/java-asset/issues/42))'
+          );
+          expect(notes).to.include(
+            '([sha1](https://github.com/googleapis/java-asset/commit/sha1))'
+          );
+        });
+      }
+      it('should preserve the full bot handle as a native mention', async () => {
+        const commits = parseConventionalCommits([
+          {
+            sha: 'sha1',
+            message: 'fix: update a dependency (#42)',
+            author: {
+              name: 'renovate[bot]',
+              username: 'renovate[bot]',
+            },
+          },
+        ]);
+        const notes = await new DefaultChangelogNotes().buildNotes(commits, {
+          ...notesOptions,
+          includeCommitAuthors: true,
+        });
+        expect(notes).to.include('(@renovate[bot])');
+        expect(notes).not.to.include('[@');
+        expect(notes).not.to.include('https://github.com/apps/renovate');
+        expect(notes).to.include('([#42](');
+      });
+      it('should handle mixed authors without including hidden commits', async () => {
+        const commits = parseConventionalCommits([
+          {
+            sha: 'sha1',
+            message: 'fix: human change',
+            author: {name: 'Test User', username: 'testuser'},
+          },
+          {
+            sha: 'sha2',
+            message: 'fix: bot change',
+            author: {name: 'GitHub Actions', username: 'github-actions[bot]'},
+          },
+          {
+            sha: 'sha3',
+            message: 'fix: unattributed change',
+          },
+          {
+            sha: 'sha4',
+            message: 'chore: hidden change',
+            author: {name: 'Hidden User', username: 'hiddenuser'},
+          },
+        ]);
+        const notes = await new DefaultChangelogNotes().buildNotes(commits, {
+          ...notesOptions,
+          includeCommitAuthors: true,
+          host: 'https://github.example.com',
+        });
+        expect(notes).to.include('human change (@testuser)');
+        expect(notes).to.include('bot change (@github-actions[bot])');
+        expect(notes).not.to.include('[@');
+        expect(notes).to.include(
+          '([sha2](https://github.example.com/googleapis/java-asset/commit/sha2))'
+        );
+        expect(notes).to.include('unattributed change ([sha3](');
+        expect(notes).not.to.include('hidden change');
+        expect(notes).not.to.include('hiddenuser');
+        expect(notes).not.to.include('undefined');
+
+        const withoutAuthors = await new DefaultChangelogNotes().buildNotes(
+          commits,
+          {...notesOptions, includeCommitAuthors: false}
+        );
+        expect(withoutAuthors).not.to.include('@testuser');
+        expect(withoutAuthors).not.to.include('github-actions');
       });
       it('should include commit authors when enabled without username', async () => {
         const commits = [
