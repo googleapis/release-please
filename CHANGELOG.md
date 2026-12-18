@@ -4,6 +4,13 @@
 
 [1]: https://www.npmjs.com/package/release-please?activeTab=versions
 
+## [17.13.1](https://github.com/googleapis/release-please/compare/v17.13.0...v17.13.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** require semver ^7.8.6 ([#3004](https://github.com/googleapis/release-please/issues/3004)) ([504ef70](https://github.com/googleapis/release-please/commit/504ef70faf0d2e1129b6849ccb1e3bd613ff039c))
+
 ## [17.13.0](https://github.com/googleapis/release-please/compare/v17.12.1...v17.13.0) (2026-12-17)
 
 
