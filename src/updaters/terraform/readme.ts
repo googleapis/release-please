@@ -25,7 +25,7 @@ export class ReadMe extends DefaultUpdater {
    */
   updateContent(content: string): string {
     return content.replace(
-      /version = "~> [\d]+.[\d]+"/,
+      /version = "~> [\d]+.[\d]+"/g,
       `version = "~> ${this.version.major}.${this.version.minor}"`
     );
   }
