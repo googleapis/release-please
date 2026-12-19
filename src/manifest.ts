@@ -86,6 +86,11 @@ type ExtraTomlFile = {
   jsonpath: string;
   glob?: boolean;
 };
+type ExtraDartFile = {
+  type: 'dart';
+  path: string;
+  glob?: boolean;
+};
 export type ExtraFile =
   | string
   | ExtraGenericFile
@@ -93,7 +98,8 @@ export type ExtraFile =
   | ExtraYamlFile
   | ExtraXmlFile
   | ExtraPomFile
-  | ExtraTomlFile;
+  | ExtraTomlFile
+  | ExtraDartFile;
 /**
  * These are configurations provided to each strategy per-path.
  */
