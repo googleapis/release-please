@@ -77,6 +77,9 @@ Options:
   --snapshot-label              set a java snapshot pull request label other
                                 than "autorelease: snapshot"
                                      [string] [default: "autorelease: snapshot"]
+  --snooze-label                set the label used to snooze a closed release
+                                pull request other than "autorelease: snooze"
+                                       [string] [default: "autorelease: snooze"]
 `
 
 exports['CLI --help manifest-pr 1'] = `
@@ -170,6 +173,9 @@ Options:
   --snapshot-label      set a java snapshot pull request label other than
                         "autorelease: snapshot"
                                      [string] [default: "autorelease: snapshot"]
+  --snooze-label        set the label used to snooze a closed release pull
+                        request other than "autorelease: snooze"
+                                       [string] [default: "autorelease: snooze"]
   --config-file         where can the config file be found in the project?
                                          [default: "release-please-config.json"]
   --manifest-file       where can the manifest file be found in the project?

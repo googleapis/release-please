@@ -151,6 +151,10 @@ You can customize the "tagged" pull request label(s) via the
 `--release-label` CLI option or the `release-label` option in the manifest
 configuration.
 
+You can customize the "snooze" pull request label via the `--snooze-label` CLI
+option or the `snooze-label` option in the manifest configuration. It defaults
+to `autorelease: snooze`.
+
 ## Updating arbitrary files
 
 For most release strategies, you can provide additional files to update

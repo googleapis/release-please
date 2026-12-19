@@ -2,6 +2,7 @@
   "release-type": "simple",
   "label": "custom: pending",
   "release-label": "custom: tagged",
+  "snooze-label": "custom: snooze",
   "packages": {
     ".": {
       "component": "root"

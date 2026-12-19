@@ -58,6 +58,7 @@ Extra options:
 | `--draft-pull-request`             | `boolean`                                                               | If set, create pull requests as drafts                                                                                                                                                                           |
 | `--label`                          | `string`                                                                | Comma-separated list of labels to apply to the release pull requests. Defaults to `autorelease: pending`                                                                                                         |
 | `--release-label`                  | `string`                                                                | Comma-separated list of labels to apply to the pull request after the release has been tagged. Defaults to `autorelease: tagged`                                                                                 |
+| `--snooze-label`                   | `string`                                                                | Label that marks a closed release pull request as snoozed. Defaults to `autorelease: snooze`                                                                                                                     |
 | `--changelog-path`                 | `string`                                                                | Override the path to the managed CHANGELOG. Defaults to `CHANGELOG.md`                                                                                                                                           |
 | `--changelog-type`                 | [`ChangelogType`](/docs/customizing.md#changelog-types)                 | Strategy for building the changelog contents. Defaults to `default`                                                                                                                                              |
 | `--changelog-sections`             | `string`                                                                | Comma-separated list of commit scopes to show in changelog headings                                                                                                                                              |
@@ -264,6 +265,9 @@ Options:
                                                [default: "autorelease: pending"]
   --release-label   set a pull request label other than "autorelease: tagged"
                                        [string] [default: "autorelease: tagged"]
+  --snooze-label    set the label used to snooze a closed release pull request
+                    other than "autorelease: snooze"
+                                       [string] [default: "autorelease: snooze"]
   --config-file     where can the config file be found in the project?
                                          [default: "release-please-config.json"]
   --manifest-file   where can the manifest file be found in the project?
