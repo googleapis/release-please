@@ -16,6 +16,7 @@ import {readFileSync} from 'fs';
 import {resolve} from 'path';
 import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
+import {expect} from 'chai';
 import {Version} from '../../src/version';
 import {Generic} from '../../src/updaters/generic';
 
@@ -38,6 +39,24 @@ describe('Generic', () => {
       });
       const newContent = pom.updateContent(oldContent);
       snapshot(newContent);
+    });
+
+    it('updates every version on an annotated line', async () => {
+      const oldContent =
+        '![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0.svg) <!-- x-release-please-version -->\n' +
+        '<!-- x-release-please-start-version -->\n' +
+        'from 0.2.0 to 0.2.0\n' +
+        '<!-- x-release-please-end -->';
+      const updater = new Generic({
+        version: Version.parse('0.3.0'),
+      });
+      const newContent = updater.updateContent(oldContent);
+      expect(newContent).to.eql(
+        '![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0.svg) <!-- x-release-please-version -->\n' +
+          '<!-- x-release-please-start-version -->\n' +
+          'from 0.3.0 to 0.3.0\n' +
+          '<!-- x-release-please-end -->'
+      );
     });
   });
 });
