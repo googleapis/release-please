@@ -241,6 +241,121 @@ describe('parseConventionalCommits', () => {
     expect(conventionalCommits[1].bareMessage).to.eql('another feature');
   });
 
+  it('ignores BEGIN_COMMIT_OVERRIDE without END_COMMIT_OVERRIDE', async () => {
+    const commit = buildMockCommit('feat: add something');
+    const body =
+      '#65 was overridden with `BEGIN_COMMIT_OVERRIDE` and #71 was closed.';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'feat: add something',
+      labels: [],
+      files: [],
+      body,
+    };
+    const warnings: string[] = [];
+    const logger = {
+      error: () => {},
+      warn: (msg: unknown) => {
+        warnings.push(String(msg));
+      },
+      info: () => {},
+      debug: () => {},
+      trace: () => {},
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit], logger);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('feat');
+    expect(conventionalCommits[0].bareMessage).to.eql('add something');
+    expect(warnings).lengthOf(1);
+    expect(warnings[0]).to.include('BEGIN_COMMIT_OVERRIDE');
+  });
+
+  it('uses the override block after a BEGIN_COMMIT_OVERRIDE mention', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      'We discussed BEGIN_COMMIT_OVERRIDE earlier.\n' +
+      'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('fix');
+    expect(conventionalCommits[0].bareMessage).to.eql('some fix');
+  });
+
+  it('uses a later override block after an empty one', async () => {
+    const commit = buildMockCommit('chore: some commit');
+    const body =
+      'END_COMMIT_OVERRIDE\n' +
+      'BEGIN_COMMIT_OVERRIDE\nEND_COMMIT_OVERRIDE\n' +
+      'BEGIN_COMMIT_OVERRIDE\nfix: some fix\nEND_COMMIT_OVERRIDE';
+    commit.pullRequest = {
+      headBranchName: 'fix-something',
+      baseBranchName: 'main',
+      number: 123,
+      title: 'chore: some commit',
+      labels: [],
+      files: [],
+      body,
+    };
+
+    const conventionalCommits = parseConventionalCommits([commit]);
+    expect(conventionalCommits).lengthOf(1);
+    expect(conventionalCommits[0].type).to.eql('fix');
+    expect(conventionalCommits[0].bareMessage).to.eql('some fix');
+  });
+
+  it('falls back to the commit message when the override is unusable', async () => {
+    const bodies = [
+      // An unclosed override no longer applies.
+      'BEGIN_COMMIT_OVERRIDE\nfix: some fix',
+      // Markers mentioned as a pair in prose are not a real block.
+      'Use BEGIN_COMMIT_OVERRIDE ... END_COMMIT_OVERRIDE to override.',
+      // An empty block carries no message.
+      'BEGIN_COMMIT_OVERRIDE\nEND_COMMIT_OVERRIDE',
+    ];
+    for (const body of bodies) {
+      const commit = buildMockCommit('feat: add something');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'feat: add something',
+        labels: [],
+        files: [],
+        body,
+      };
+      const warnings: string[] = [];
+      const logger = {
+        error: () => {},
+        warn: (msg: unknown) => {
+          warnings.push(String(msg));
+        },
+        info: () => {},
+        debug: () => {},
+        trace: () => {},
+      };
+
+      const conventionalCommits = parseConventionalCommits([commit], logger);
+      expect(conventionalCommits).lengthOf(1);
+      expect(conventionalCommits[0].type).to.eql('feat');
+      expect(conventionalCommits[0].bareMessage).to.eql('add something');
+      expect(warnings).lengthOf(1);
+      expect(warnings[0]).to.include('#123');
+    }
+  });
+
   it('handles commits with nested parentheses in body', async () => {
     const commits = [
       buildMockCommit(
