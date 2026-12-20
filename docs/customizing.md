@@ -134,6 +134,15 @@ option in the manifest configuration.
 By default, the pull request footer is:
 `This PR was generated with Release Please. See documentation.`.
 
+### Pull Request Release Comment
+
+When a release pull request is merged, Release Please comments on it with the
+list of created releases. If you would like to skip that comment, you can set
+the `pull-request-release-comment` option in the manifest configuration to
+`false`.
+
+By default, the comment is posted (`pull-request-release-comment` is `true`).
+
 ## Release Lifecycle Labels
 
 By default, we open release pull requests with the `autorelease: pending`

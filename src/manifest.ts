@@ -218,6 +218,7 @@ export interface ManifestOptions {
   skipLabeling?: boolean;
   sequentialCalls?: boolean;
   ignorePullRequestOverrides?: boolean;
+  pullRequestReleaseComment?: boolean;
   draft?: boolean;
   prerelease?: boolean;
   draftPullRequest?: boolean;
@@ -284,6 +285,7 @@ export interface ManifestConfig extends ReleaserConfigJson {
   'commit-batch-size'?: number;
   'sequential-calls'?: boolean;
   'ignore-pull-request-overrides'?: boolean;
+  'pull-request-release-comment'?: boolean;
   'always-update'?: boolean;
 }
 // path => version
@@ -329,6 +331,7 @@ export class Manifest {
   private skipLabeling?: boolean;
   private sequentialCalls?: boolean;
   readonly ignorePullRequestOverrides: boolean;
+  readonly pullRequestReleaseComment: boolean;
   private releaseLabels: string[];
   private snapshotLabels: string[];
   readonly plugins: ManifestPlugin[];
@@ -406,6 +409,8 @@ export class Manifest {
     this.sequentialCalls = manifestOptions?.sequentialCalls || false;
     this.ignorePullRequestOverrides =
       manifestOptions?.ignorePullRequestOverrides || false;
+    this.pullRequestReleaseComment =
+      manifestOptions?.pullRequestReleaseComment ?? true;
     this.snapshotLabels =
       manifestOptions?.snapshotLabels || DEFAULT_SNAPSHOT_LABELS;
     this.bootstrapSha = manifestOptions?.bootstrapSha;
@@ -1309,7 +1314,7 @@ export class Manifest {
       }
     }
 
-    if (githubReleases.length > 0) {
+    if (githubReleases.length > 0 && this.pullRequestReleaseComment) {
       // comment on pull request about the successful releases
       const releaseList = githubReleases
         .map(({tagName, url}) => `- [${tagName}](${url})`)
@@ -1510,6 +1515,7 @@ async function parseConfig(
     commitBatchSize: config['commit-batch-size'],
     sequentialCalls: config['sequential-calls'],
     ignorePullRequestOverrides: config['ignore-pull-request-overrides'],
+    pullRequestReleaseComment: config['pull-request-release-comment'],
   };
   return {config: repositoryConfig, options: manifestOptions};
 }
