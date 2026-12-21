@@ -203,6 +203,29 @@ force the [Generic](/src/updaters/generic.ts) updater, you must use type
 }
 ```
 
+For a generic file that cannot use the default annotations, set
+`inline-update-regex`, `block-start-regex`, or `block-end-regex` to a JavaScript
+regular expression string (without surrounding slashes). Each pattern replaces
+only the corresponding marker for that file. For example, to update the version
+on a Unity `bundleVersion:` line without parsing the file as YAML:
+
+```json
+{
+  "extra-files": [
+    {
+      "type": "generic",
+      "path": "ProjectSettings/ProjectSettings.asset",
+      "inline-update-regex": "^\\s*bundleVersion:"
+    }
+  ]
+}
+```
+
+The pattern selects lines, not the version text. The updater still replaces the
+first version on a matching line. An inline or block-start pattern can capture
+the part to update with a named group, for example `^begin (?<scope>major|minor)$`.
+Without a `scope` group the updater replaces the full version.
+
 ## Updating arbitrary JSON files
 
 For files with the `.json` extension, the `version` property is updated.

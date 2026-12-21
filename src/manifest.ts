@@ -56,6 +56,9 @@ type ExtraGenericFile = {
   type: 'generic';
   path: string;
   glob?: boolean;
+  'inline-update-regex'?: string;
+  'block-start-regex'?: string;
+  'block-end-regex'?: string;
 };
 type ExtraJsonFile = {
   type: 'json';

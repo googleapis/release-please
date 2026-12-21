@@ -229,6 +229,72 @@ describe('Strategy', () => {
       assertHasUpdate(updates!, '0', Generic);
       assertHasUpdate(updates!, '1.yml', Generic);
     });
+    it('uses the inline pattern only for the configured generic file', async () => {
+      const strategy = new TestStrategy({
+        targetBranch: 'main',
+        github,
+        initialVersion: '2.3.4',
+        extraFiles: [
+          {
+            type: 'generic',
+            path: 'ProjectSettings.asset',
+            'inline-update-regex': '^\\s*bundleVersion:',
+          },
+          {type: 'generic', path: 'other.asset'},
+        ],
+      });
+      const pr = await strategy.buildReleasePullRequest(
+        buildMockConventionalCommit('fix: a bugfix')
+      );
+      const input = '  bundleVersion: 1.0.0\n1.0.0 # x-release-please-version';
+      const custom = assertHasUpdate(pr!.updates, 'ProjectSettings.asset');
+      const other = assertHasUpdate(pr!.updates, 'other.asset');
+      expect(custom.updater.updateContent(input)).to.equal(
+        '  bundleVersion: 2.3.4\n1.0.0 # x-release-please-version'
+      );
+      expect(other.updater.updateContent(input)).to.equal(
+        '  bundleVersion: 1.0.0\n2.3.4 # x-release-please-version'
+      );
+    });
+    it('uses custom block markers and the captured scope', async () => {
+      const strategy = new TestStrategy({
+        targetBranch: 'main',
+        github,
+        initialVersion: '2.3.4',
+        extraFiles: [
+          {
+            type: 'generic',
+            path: 'versions.txt',
+            'block-start-regex': '^begin (?<scope>major|minor)$',
+            'block-end-regex': '^end$',
+          },
+        ],
+      });
+      const pr = await strategy.buildReleasePullRequest(
+        buildMockConventionalCommit('fix: a bugfix')
+      );
+      const update = assertHasUpdate(pr!.updates, 'versions.txt');
+      expect(update.updater.updateContent('begin minor\n8\nend\n8')).to.equal(
+        'begin minor\n3\nend\n8'
+      );
+    });
+    it('rejects invalid generic patterns with the option and file name', async () => {
+      for (const pattern of ['', '[']) {
+        const strategy = new TestStrategy({
+          targetBranch: 'main',
+          github,
+          extraFiles: [
+            {type: 'generic', path: 'app.txt', 'inline-update-regex': pattern},
+          ],
+        });
+        await assert.rejects(
+          strategy.buildReleasePullRequest(
+            buildMockConventionalCommit('fix: a bugfix')
+          ),
+          /inline-update-regex.*app\.txt/
+        );
+      }
+    });
     it('updates extra JSON files', async () => {
       const strategy = new TestStrategy({
         targetBranch: 'main',

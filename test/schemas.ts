@@ -52,6 +52,23 @@ describe('schemas', () => {
       });
     }
 
+    it('validates regular expressions for generic extra files', () => {
+      for (const key of [
+        'inline-update-regex',
+        'block-start-regex',
+        'block-end-regex',
+      ]) {
+        const valid = (pattern: string) =>
+          configValidator({
+            packages: {'.': {}},
+            'extra-files': [{type: 'generic', path: 'app.txt', [key]: pattern}],
+          });
+        expect(valid('^version:'), key).to.be.true;
+        expect(valid(''), key).to.be.false;
+        expect(valid('['), key).to.be.false;
+      }
+    });
+
     it('rejects extra properties', () => {
       const config = {
         extraField: 'foo',
