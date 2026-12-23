@@ -74,7 +74,7 @@ export class PHPYoshi extends BaseStrategy {
     bumpOnlyOptions?: BumpReleaseOptions
   ): Promise<ReleasePullRequest | undefined> {
     const conventionalCommits = await this.postProcessCommits(
-      parseConventionalCommits(commits, this.logger)
+      parseConventionalCommits(commits, this.logger, this.commitHeaderPattern)
     );
     if (!bumpOnlyOptions && conventionalCommits.length === 0) {
       this.logger.info(`No commits for path: ${this.path}, skipping`);

@@ -52,6 +52,9 @@ The most important prefixes you should have in mind are:
 * `feat!:`,  or `fix!:`, `refactor!:`, etc., which represent a breaking change
   (indicated by the `!`) and will result in a SemVer major.
 
+If your headers add something before the type, such as a [gitmoji](https://gitmoji.dev) in `✨ feat: add a feature` or a ticket key in `[ABC-123] fix: a bug`, set the `commit-header-pattern` option.
+See [Commit Headers](/docs/customizing.md#commit-headers).
+
 ### Linear git commit history (use squash-merge)
 
 We **highly** recommend that you use squash-merges when merging pull requests.

@@ -80,6 +80,47 @@ release notes appear.
 To add a new changelog type, create a new class that implements the
 [`ChangelogNotes` interface](/src/changelog-notes.ts).
 
+## Commit Headers
+
+Release Please parses commit headers as [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>)!: <subject>`.
+A header that does not start with the type, such as `✨ feat: add a feature`, is skipped.
+
+To parse such headers, set the `commit-header-pattern` option in the manifest configuration, or the `--commit-header-pattern` CLI flag.
+The value is a JavaScript regular expression, compiled with the `u` flag, with these named groups:
+
+| Group | Required | Description |
+| ----- | -------- | ----------- |
+| `type` | yes | The commit type, such as `feat` or `fix` |
+| `subject` | yes | The description, used as the changelog entry |
+| `scope` | no | The scope |
+| `breaking` | no | Any text, such as `!`, that marks a breaking change |
+
+When the header of a commit matches the pattern, Release Please parses the commit as if its header were `<type>(<scope>)!: <subject>`.
+The body and footers are parsed as before, so a `BREAKING CHANGE:` footer still marks a breaking change.
+A header that does not match the pattern is parsed unchanged, so plain Conventional Commits keep working.
+A squashed commit is also split before a paragraph whose first line matches the pattern.
+An invalid pattern, or a pattern without the `type` or `subject` group, is a configuration error.
+
+The idea is the same as the `headerPattern` parser option of conventional-changelog, which commitlint and semantic-release use, with named groups instead of `headerCorrespondence`.
+
+Headers that start with a [gitmoji](https://gitmoji.dev), such as `✨ feat(api): add the list method` or `:sparkles: feat: add the list method`:
+
+```json
+{
+  "commit-header-pattern": "^(?:\\p{Extended_Pictographic}\\uFE0F?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*|:[\\w+-]+:)\\s+(?<type>\\w+)(?:\\((?<scope>[^()]*)\\))?(?<breaking>!)?: (?<subject>.+)$"
+}
+```
+
+Headers that start with a ticket key, such as `[ABC-123] fix(api): handle empty pages`:
+
+```json
+{
+  "commit-header-pattern": "^\\[[A-Z]+-\\d+\\] (?<type>\\w+)(?:\\((?<scope>[^()]*)\\))?(?<breaking>!)?: (?<subject>.+)$"
+}
+```
+
+Like other options, `commit-header-pattern` can be set for all packages at the top level and overridden per package.
+
 ## Pull Requests
 
 ### Opening as a draft pull request
