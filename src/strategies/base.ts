@@ -62,6 +62,7 @@ export interface BaseStrategyOptions {
   packageName?: string;
   versioningStrategy?: VersioningStrategy;
   targetBranch: string;
+  commitHeaderPattern?: RegExp;
   changelogPath?: string;
   changelogHost?: string;
   changelogSections?: ChangelogSection[];
@@ -104,6 +105,7 @@ export abstract class BaseStrategy implements Strategy {
   readonly versioningStrategy: VersioningStrategy;
   protected targetBranch: string;
   protected repository: Repository;
+  protected commitHeaderPattern?: RegExp;
   protected changelogPath: string;
   protected changelogHost?: string;
   protected tagSeparator?: string;
@@ -140,6 +142,7 @@ export abstract class BaseStrategy implements Strategy {
       new DefaultVersioningStrategy({logger: this.logger});
     this.targetBranch = options.targetBranch;
     this.repository = options.github.repository;
+    this.commitHeaderPattern = options.commitHeaderPattern;
     this.changelogPath = options.changelogPath || DEFAULT_CHANGELOG_PATH;
     this.changelogHost = options.changelogHost;
     this.changelogSections = options.changelogSections;

@@ -17,6 +17,7 @@ import {Scm, ScmRelease, ScmTag} from './scm';
 import {Version, VersionsMap} from './version';
 import {
   Commit,
+  compileCommitHeaderPattern,
   parseConventionalCommits,
   removePullRequestOverrides,
 } from './commit';
@@ -106,6 +107,9 @@ export interface ReleaserConfig {
   bumpPatchForMinorPreMajor?: boolean;
   prereleaseType?: string;
 
+  // Commit parsing options
+  commitHeaderPattern?: RegExp;
+
   // Strategy options
   releaseAs?: string;
   skipGithubRelease?: boolean; // Note this should be renamed to skipGitHubRelease in next major release\
@@ -170,6 +174,7 @@ interface ReleaserConfigJson {
   'bump-minor-pre-major'?: boolean;
   'bump-patch-for-minor-pre-major'?: boolean;
   'prerelease-type'?: string;
+  'commit-header-pattern'?: string;
   'changelog-sections'?: ChangelogSection[];
   'release-as'?: string;
   'skip-github-release'?: boolean;
@@ -775,7 +780,8 @@ export class Manifest {
       this.logger.debug(`targetBranch: ${this.targetBranch}`);
       let pathCommits = parseConventionalCommits(
         commitsPerPath[path],
-        this.logger
+        this.logger,
+        config.commitHeaderPattern
       );
       // The processCommits hook can be implemented by plugins to
       // post-process commits. This can be used to perform cleanup, e.g,, sentence
@@ -1411,16 +1417,23 @@ export class Manifest {
  * the Manifest.
  *
  * @param {ReleaserPackageConfig} config Parsed configuration from JSON file.
+ * @param {Scm} github The repository the configuration belongs to
  * @returns {ReleaserConfig}
+ * @throws {ConfigurationError} if the commit-header-pattern is invalid
  */
 function extractReleaserConfig(
-  config: ReleaserPackageConfig
+  config: ReleaserPackageConfig,
+  github: Scm
 ): Partial<ReleaserConfig> {
   return {
     releaseType: config['release-type'],
     bumpMinorPreMajor: config['bump-minor-pre-major'],
     bumpPatchForMinorPreMajor: config['bump-patch-for-minor-pre-major'],
     prereleaseType: config['prerelease-type'],
+    commitHeaderPattern: parseCommitHeaderPattern(
+      config['commit-header-pattern'],
+      github
+    ),
     versioning: config['versioning'],
     changelogSections: config['changelog-sections'],
     changelogPath: config['changelog-path'],
@@ -1458,6 +1471,24 @@ function extractReleaserConfig(
   };
 }
 
+function parseCommitHeaderPattern(
+  pattern: string | undefined,
+  github: Scm
+): RegExp | undefined {
+  if (pattern === undefined) {
+    return undefined;
+  }
+  try {
+    return compileCommitHeaderPattern(pattern);
+  } catch (err) {
+    throw new ConfigurationError(
+      (err as Error).message,
+      'base',
+      `${github.repository.owner}/${github.repository.repo}`
+    );
+  }
+}
+
 /**
  * Helper to convert fetch the manifest config from the repository and
  * parse into configuration for the Manifest.
@@ -1476,13 +1507,13 @@ async function parseConfig(
   releaseAs?: string
 ): Promise<{config: RepositoryConfig; options: ManifestOptions}> {
   const config = await fetchManifestConfig(github, configFile, branch);
-  const defaultConfig = extractReleaserConfig(config);
+  const defaultConfig = extractReleaserConfig(config, github);
   const repositoryConfig: RepositoryConfig = {};
   for (const path in config.packages) {
     if (onlyPath && onlyPath !== path) continue;
     repositoryConfig[path] = mergeReleaserConfig(
       defaultConfig,
-      extractReleaserConfig(config.packages[path])
+      extractReleaserConfig(config.packages[path], github)
     );
     if (releaseAs) {
       repositoryConfig[path].releaseAs = releaseAs;
@@ -1779,6 +1810,8 @@ function mergeReleaserConfig(
       pathConfig.bumpPatchForMinorPreMajor ??
       defaultConfig.bumpPatchForMinorPreMajor,
     prereleaseType: pathConfig.prereleaseType ?? defaultConfig.prereleaseType,
+    commitHeaderPattern:
+      pathConfig.commitHeaderPattern ?? defaultConfig.commitHeaderPattern,
     versioning: pathConfig.versioning ?? defaultConfig.versioning,
     changelogSections:
       pathConfig.changelogSections ?? defaultConfig.changelogSections,

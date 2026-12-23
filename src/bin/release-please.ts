@@ -30,6 +30,7 @@ import {
   getChangelogTypes,
 } from '../factory';
 import {Bootstrapper} from '../bootstrapper';
+import {compileCommitHeaderPattern} from '../commit';
 import {createPatch} from 'diff';
 import {Scm} from '../scm';
 import {LocalGitHub} from '../local-github';
@@ -106,6 +107,7 @@ interface PullRequestArgs {
 
 interface PullRequestStrategyArgs {
   snapshot?: boolean;
+  commitHeaderPattern?: RegExp;
   changelogSections?: ChangelogSection[];
   changelogPath?: string;
   changelogHost?: string;
@@ -332,6 +334,12 @@ function pullRequestStrategyOptions(yargs: yargs.Argv): yargs.Argv {
       choices: getVersioningStrategyTypes(),
       default: 'default',
     })
+    .option('commit-header-pattern', {
+      describe:
+        'regular expression for commit headers that are not Conventional Commits, with the named groups type, subject, and optionally scope and breaking',
+      type: 'string',
+      coerce: compileCommitHeaderPattern,
+    })
     .option('changelog-path', {
       default: 'CHANGELOG.md',
       describe: 'where can the CHANGELOG be found in the project?',
@@ -495,6 +503,7 @@ const createReleasePullRequestCommand: yargs.CommandModule<
           bumpMinorPreMajor: argv.bumpMinorPreMajor,
           bumpPatchForMinorPreMajor: argv.bumpPatchForMinorPreMajor,
           prereleaseType: argv.prereleaseType,
+          commitHeaderPattern: argv.commitHeaderPattern,
           changelogPath: argv.changelogPath,
           changelogType: argv.changelogType,
           changelogHost: argv.changelogHost,
@@ -764,6 +773,7 @@ const bootstrapCommand: yargs.CommandModule<{}, BootstrapArgs> = {
       bumpMinorPreMajor: argv.bumpMinorPreMajor,
       bumpPatchForMinorPreMajor: argv.bumpPatchForMinorPreMajor,
       prereleaseType: argv.prereleaseType,
+      commitHeaderPattern: argv.commitHeaderPattern,
       changelogPath: argv.changelogPath,
       changelogHost: argv.changelogHost,
       changelogSections: argv.changelogSections,

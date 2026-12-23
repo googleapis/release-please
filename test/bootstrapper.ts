@@ -21,6 +21,7 @@ import {assertHasUpdate} from './helpers';
 import {ReleasePleaseManifest} from '../src/updaters/release-please-manifest';
 import {ReleasePleaseConfig} from '../src/updaters/release-please-config';
 import * as snapshot from 'snap-shot-it';
+import {compileCommitHeaderPattern} from '../src/commit';
 
 const sandbox = sinon.createSandbox();
 
@@ -82,5 +83,14 @@ describe('Bootstrapper', () => {
     expect(update.createIfMissing).to.be.true;
     const newContent = update.updater.updateContent(undefined);
     snapshot(newContent);
+  });
+  it('writes the commit header pattern to the config', () => {
+    const pattern = String.raw`^\[[A-Z]+-\d+\] (?<type>\w+): (?<subject>.+)$`;
+    const updater = new ReleasePleaseConfig('.', {
+      releaseType: 'simple',
+      commitHeaderPattern: compileCommitHeaderPattern(pattern),
+    });
+    const config = JSON.parse(updater.updateContent(''));
+    expect(config.packages['.']['commit-header-pattern']).to.eql(pattern);
   });
 });

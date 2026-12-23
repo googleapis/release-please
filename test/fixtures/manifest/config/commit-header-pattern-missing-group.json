@@ -1,0 +1,9 @@
+{
+  "release-type": "simple",
+  "packages": {
+    ".": {},
+    "packages/ticket": {
+      "commit-header-pattern": "^\\[[A-Z]+-\\d+\\] (?<type>\\w+): .+$"
+    }
+  }
+}

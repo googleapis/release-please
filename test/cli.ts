@@ -967,6 +967,32 @@ describe('CLI', () => {
         sinon.assert.calledOnce(createPullRequestsStub);
       });
 
+      it('handles --commit-header-pattern', async () => {
+        const pattern = String.raw`^\[[A-Z]+-\d+\] (?<type>\w+): (?<subject>.+)$`;
+        await parser.parseAsync([
+          'release-pr',
+          '--repo-url=googleapis/release-please-cli',
+          '--release-type=java-yoshi',
+          `--commit-header-pattern=${pattern}`,
+        ]);
+
+        sinon.assert.calledOnceWithExactly(
+          fromConfigStub,
+          fakeGitHub,
+          'main',
+          sinon.match({
+            releaseType: 'java-yoshi',
+            commitHeaderPattern: sinon.match
+              .instanceOf(RegExp)
+              .and(sinon.match.has('source', pattern))
+              .and(sinon.match.has('flags', 'u')),
+          }),
+          sinon.match.any,
+          undefined
+        );
+        sinon.assert.calledOnce(createPullRequestsStub);
+      });
+
       it('handles --changelog-type', async () => {
         await parser.parseAsync(
           'release-pr --repo-url=googleapis/release-please-cli --release-type=java-yoshi --changelog-type=github'

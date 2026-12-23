@@ -1,0 +1,13 @@
+{
+  "release-type": "simple",
+  "commit-header-pattern": "^(?:\\p{Extended_Pictographic}\\uFE0F?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*|:[\\w+-]+:)\\s+(?<type>\\w+)(?:\\((?<scope>[^()]*)\\))?(?<breaking>!)?: (?<subject>.+)$",
+  "packages": {
+    ".": {
+      "component": "root"
+    },
+    "packages/ticket": {
+      "component": "ticket",
+      "commit-header-pattern": "^\\[[A-Z]+-\\d+\\] (?<type>\\w+)(?:\\((?<scope>[^()]*)\\))?(?<breaking>!)?: (?<subject>.+)$"
+    }
+  }
+}
