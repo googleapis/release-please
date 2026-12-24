@@ -162,6 +162,19 @@ exports['DefaultChangelogNotes buildNotes with commit parsing should handle html
 * render all imagesets as &lt;picture&gt; \`<picture>\` \`\` \`<picture>\` \`\` ([82fcfaf](https://github.com/googleapis/java-asset/commit/82fcfaf039487566a6e2d49a215afe09))
 `
 
+exports['DefaultChangelogNotes buildNotes with commit parsing should handle html tags in BREAKING CHANGE notes 1'] = `
+## [1.2.3](https://github.com/googleapis/java-asset/compare/v1.2.2...v1.2.3) (1983-10-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* extend presets as pkg/configs/&lt;name&gt; instead, not \`<name>\`
+
+### Features
+
+* move presets ([fee4086](https://github.com/googleapis/java-asset/commit/fee408663f4cb0d9c312f7f309d89806))
+`
+
 exports['DefaultChangelogNotes buildNotes with commit parsing should handle inline bug links 1'] = `
 ## [1.2.3](https://github.com/googleapis/java-asset/compare/v1.2.2...v1.2.3) (1983-10-10)
 

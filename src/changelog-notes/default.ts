@@ -82,7 +82,7 @@ export class DefaultChangelogNotes implements ChangelogNotes {
         .filter(note => note.title === 'BREAKING CHANGE')
         .map(note =>
           replaceIssueLink(
-            note,
+            {...note, text: htmlEscape(note.text)},
             context.host,
             context.owner,
             context.repository
