@@ -102,6 +102,13 @@ export class CargoToml extends DefaultUpdater {
               continue; // to next depKind
             }
 
+            if (typeof dep.version === 'undefined') {
+              logger.info(
+                `skipping target.${targetName}.${depKind}.${pkgName} (no version set)`
+              );
+              continue; // to next depKind
+            }
+
             logger.info(
               `updating  target.${targetName}.${depKind}.${pkgName} from ${dep.version} to ${pkgVersion}`
             );

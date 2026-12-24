@@ -85,6 +85,7 @@ describe('CargoToml', () => {
       versions.set('x86-dep', '2.0.0');
       versions.set('x86-64-dep', '2.0.0');
       versions.set('foobar-dep', '2.0.0');
+      versions.set('linux-dep', '2.0.0');
       const cargoToml = new CargoToml({
         version: newVersion,
         versionsMap: versions,

@@ -31,6 +31,9 @@ x86-64-dep = { version = "1.2.3", registry = "private", path = ".." }
 [target.'cfg(foobar)'.dependencies]
 foobar-dep = "1.2.3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-dep = { path = "../linux-dep" }
+
 `
 
 exports['GenericToml updateContent updates matching entry 1'] = `
@@ -65,6 +68,9 @@ x86-64-dep = { version = "1.2.3", registry = "private", path = ".." }
 
 [target.'cfg(foobar)'.dependencies]
 foobar-dep = "1.2.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-dep = { path = "../linux-dep" }
 
 `
 
