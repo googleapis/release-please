@@ -292,6 +292,32 @@ describe('PHPYoshi', () => {
       expect(client1Version.updater.updateContent('')).to.eql('1.3.0\n');
       expect(client2Version.updater.updateContent('')).to.eql('2.0.0-RC1\n');
     });
+    it('ignores a version override when the pull request body is not trusted', async () => {
+      const commit = buildMockCommit('chore: some commit');
+      commit.pullRequest = {
+        headBranchName: 'fix-something',
+        baseBranchName: 'main',
+        number: 123,
+        title: 'chore: some commit',
+        labels: [],
+        files: [],
+        body: 'BEGIN_VERSION_OVERRIDE\nClient1: 9.0.0\nEND_VERSION_OVERRIDE',
+        commitOverrideTrusted: false,
+      };
+      commits.push(...parseConventionalCommits([commit]));
+
+      const strategy = new PHPYoshi({
+        targetBranch: 'main',
+        github,
+      });
+
+      const release = await strategy.buildReleasePullRequest(commits);
+      const client1Version = assertHasUpdate(
+        release!.updates,
+        'Client1/VERSION'
+      );
+      expect(client1Version.updater.updateContent('')).to.not.eql('9.0.0\n');
+    });
     it('accepts a version override with a leading v', async () => {
       const commit = buildMockCommit('chore: some commit');
       commit.pullRequest = {

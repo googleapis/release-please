@@ -500,11 +500,11 @@ export class GitHub implements Scm {
           body: pullRequest.body,
           labels: pullRequest.labels.nodes.map(node => node.name),
           files: (pullRequest.files?.nodes || []).map(node => node.path),
-          commitOverrideTrusted: pullRequest.body.includes(
-            'BEGIN_COMMIT_OVERRIDE'
-          )
-            ? await this.isCommitOverrideTrusted(pullRequest)
-            : undefined,
+          commitOverrideTrusted:
+            pullRequest.body.includes('BEGIN_COMMIT_OVERRIDE') ||
+            pullRequest.body.includes('BEGIN_VERSION_OVERRIDE')
+              ? await this.isCommitOverrideTrusted(pullRequest)
+              : undefined,
         };
       }
       if (mergePullRequest) {
