@@ -59,6 +59,19 @@ export {
 } from './changelog-notes';
 export {Logger, setLogger} from './util/logger';
 export {GitHub} from './github';
+export type {
+  Scm,
+  ScmChangeSet,
+  ScmCommitIteratorOptions,
+  ScmCreatePullRequestOptions,
+  ScmFileDiff,
+  ScmRelease,
+  ScmReleaseIteratorOptions,
+  ScmReleaseOptions,
+  ScmTag,
+  ScmTagIteratorOptions,
+  ScmUpdatePullRequestOptions,
+} from './scm';
 export const configSchema = require('../../schemas/config.json');
 export const manifestSchema = require('../../schemas/manifest.json');
 
