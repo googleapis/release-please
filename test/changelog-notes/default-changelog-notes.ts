@@ -375,13 +375,18 @@ describe('DefaultChangelogNotes', () => {
         safeSnapshot(notes);
       });
       describe('with a known pull request', () => {
-        function commitWithPullRequest(message: string, number?: number) {
+        function commitWithPullRequest(
+          message: string,
+          number?: number,
+          merged = true
+        ) {
           const commit = buildMockCommit(message);
           if (number !== undefined) {
             commit.pullRequest = {
               headBranchName: 'fix-branch',
               baseBranchName: 'main',
               number,
+              mergeCommitOid: merged ? commit.sha : undefined,
               title: message.split('\n')[0],
               body: '',
               labels: [],
@@ -430,6 +435,18 @@ describe('DefaultChangelogNotes', () => {
             `some bugfix ([#153](${repoUrl}/issues/153))`
           );
         });
+        it('links issues when the commit is not its pull request merge commit', async () => {
+          // `--local` reads a number from a trailing ` (#N)` without knowing
+          // whether it is a pull request.
+          const notes = await new DefaultChangelogNotes().buildNotes(
+            commitWithPullRequest('fix!: crash on start (#42)', 42, false),
+            notesOptions
+          );
+          expect(notes).to.include(
+            `crash on start ([#42](${repoUrl}/issues/42))`
+          );
+          expect(notes).to.not.include('/pull/42');
+        });
         it('uses a custom host', async () => {
           const notes = await new DefaultChangelogNotes().buildNotes(
             commitWithPullRequest('fix: some bugfix (#153)', 153),
@@ -445,11 +462,22 @@ describe('DefaultChangelogNotes', () => {
             commitWithPullRequest('fix!: drop the old option (#153)', 153),
             notesOptions
           );
-          expect(notes).to.include('### ⚠ BREAKING CHANGES');
           expect(notes).to.include(
-            `* drop the old option ([#153](${repoUrl}/pull/153))`
+            `### ⚠ BREAKING CHANGES\n\n* drop the old option ([#153](${repoUrl}/pull/153))\n`
           );
           expect(notes).to.not.include('/issues/153');
+        });
+        it('links another number in a BREAKING CHANGE note as an issue', async () => {
+          const notes = await new DefaultChangelogNotes().buildNotes(
+            commitWithPullRequest(
+              'fix!: drop the old option\n\nBREAKING-CHANGE: drop the old option (#12)',
+              153
+            ),
+            notesOptions
+          );
+          expect(notes).to.include(
+            `### ⚠ BREAKING CHANGES\n\n* drop the old option ([#12](${repoUrl}/issues/12))\n`
+          );
         });
       });
       // it('ignores reverted commits', async () => {
