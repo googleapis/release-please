@@ -81,5 +81,12 @@ describe('GenericJson', () => {
       const newContent = updater.updateContent(oldContent);
       expect(newContent).to.eql(oldContent);
     });
+    it('preserves CRLF line endings', async () => {
+      const oldContent = '{\r\n  "version": "1.2.3"\r\n}\r\n';
+      const updater = new GenericJson('$.version', Version.parse('v2.3.4'));
+      expect(updater.updateContent(oldContent)).to.equal(
+        '{\r\n  "version": "2.3.4"\r\n}\r\n'
+      );
+    });
   });
 });

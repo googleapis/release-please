@@ -13,15 +13,22 @@
 // limitations under the License.
 
 import detectIndent = require('detect-indent');
+import {detectLineEnding} from './line-endings';
 
 export function jsonStringify(
   parsed: object,
   content: string,
   replacer?: (string | number)[]
 ): string {
-  return `${content.slice(0, content.indexOf('{'))}${JSON.stringify(
+  const stringified = JSON.stringify(
     parsed,
     replacer,
     detectIndent(content.trim()).indent
-  )}${content.slice(content.lastIndexOf('}') + 1)}`;
+  )
+    .split('\n')
+    .join(detectLineEnding(content));
+  return `${content.slice(
+    0,
+    content.indexOf('{')
+  )}${stringified}${content.slice(content.lastIndexOf('}') + 1)}`;
 }

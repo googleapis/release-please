@@ -18,6 +18,7 @@ import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {JavaUpdate} from '../../src/updaters/java/java-update';
 import {Version} from '../../src/version';
+import {expect} from 'chai';
 
 const fixturesPath = './test/updaters/fixtures';
 
@@ -65,6 +66,21 @@ describe('JavaUpdate', () => {
       });
       const newContent = updater.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('preserves CRLF line endings', async () => {
+      const oldContent =
+        '<version>1.0.0</version> ' +
+        '{x-version-update:module-name:released}\r\n';
+      const versions = new Map<string, Version>();
+      versions.set('module-name', Version.parse('3.3.3'));
+      const updater = new JavaUpdate({
+        versionsMap: versions,
+        version: Version.parse('3.3.3'),
+      });
+      expect(updater.updateContent(oldContent)).to.equal(
+        '<version>3.3.3</version> ' +
+          '{x-version-update:module-name:released}\r\n'
+      );
     });
   });
 });
