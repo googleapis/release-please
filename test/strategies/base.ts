@@ -125,7 +125,87 @@ describe('Strategy', () => {
       expect(pullRequest?.version?.toString()).to.eql('0.1.0');
       snapshot(dateSafe(pullRequest!.body.toString()));
     });
-    it('updates extra files', async () => {
+    describe('initial release with pre-major options', () => {
+    const cases: Array<{
+      name: string;
+      commit: string;
+      bumpMinorPreMajor?: boolean;
+      bumpPatchForMinorPreMajor?: boolean;
+      initialVersion?: string;
+      expected: string;
+    }> = [
+      {
+        name: 'feat with both options => 0.0.1',
+        commit: 'feat: initial commit',
+        bumpMinorPreMajor: true,
+        bumpPatchForMinorPreMajor: true,
+        expected: '0.0.1',
+      },
+      {
+        name: 'breaking change with both options => 0.1.0',
+        commit: 'feat!: initial commit',
+        bumpMinorPreMajor: true,
+        bumpPatchForMinorPreMajor: true,
+        expected: '0.1.0',
+      },
+      {
+        name: 'fix with both options => 0.0.1',
+        commit: 'fix: initial commit',
+        bumpMinorPreMajor: true,
+        bumpPatchForMinorPreMajor: true,
+        expected: '0.0.1',
+      },
+      {
+        name: 'feat with only bumpMinorPreMajor => 0.1.0',
+        commit: 'feat: initial commit',
+        bumpMinorPreMajor: true,
+        expected: '0.1.0',
+      },
+      {
+        name: 'breaking change with only bumpPatchForMinorPreMajor => 1.0.0',
+        commit: 'feat!: initial commit',
+        bumpPatchForMinorPreMajor: true,
+        expected: '1.0.0',
+      },
+      {
+        name: 'feat with neither option => 1.0.0',
+        commit: 'feat: initial commit',
+        expected: '1.0.0',
+      },
+      {
+        name: 'explicit initialVersion wins over both options',
+        commit: 'feat: initial commit',
+        bumpMinorPreMajor: true,
+        bumpPatchForMinorPreMajor: true,
+        initialVersion: '0.5.0',
+        expected: '0.5.0',
+      },
+    ];
+    for (const {
+      name,
+      commit,
+      bumpMinorPreMajor,
+      bumpPatchForMinorPreMajor,
+      initialVersion,
+      expected,
+    } of cases) {
+      it(name, async () => {
+        const strategy = new TestStrategy({
+          targetBranch: 'main',
+          github,
+          component: 'google-cloud-automl',
+          bumpMinorPreMajor,
+          bumpPatchForMinorPreMajor,
+          initialVersion,
+        });
+        const pullRequest = await strategy.buildReleasePullRequest(
+          buildMockConventionalCommit(commit)
+        );
+        expect(pullRequest?.version?.toString()).to.eql(expected);
+      });
+    }
+  });
+  it('updates extra files', async () => {
       const strategy = new TestStrategy({
         targetBranch: 'main',
         github,
