@@ -15,6 +15,7 @@
 import {DefaultUpdater, UpdateOptions} from './default';
 import {Version} from '../version';
 import {logger as defaultLogger, Logger} from '../util/logger';
+import {detectLineEnding} from '../util/line-endings';
 
 const VERSION_REGEX =
   /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(-(?<preRelease>[\w.]+))?(\+(?<build>[-\w.]+))?/;
@@ -189,7 +190,7 @@ export class Generic extends DefaultUpdater {
       }
     });
 
-    return newLines.join('\n');
+    return newLines.join(detectLineEnding(content));
   }
 }
 
