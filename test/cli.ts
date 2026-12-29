@@ -892,6 +892,56 @@ describe('CLI', () => {
         sinon.assert.calledOnce(createPullRequestsStub);
       });
 
+      it('handles --extra-files as a JSON array', async () => {
+        const extraFiles = [
+          {
+            type: 'yaml',
+            path: 'helm/values.yaml',
+            jsonpath: '$.image.tag',
+            glob: false,
+          },
+          'foo/bar.java',
+        ];
+        await parser.parseAsync([
+          'release-pr',
+          '--repo-url=googleapis/release-please-cli',
+          '--release-type=simple',
+          `--extra-files=${JSON.stringify(extraFiles)}`,
+        ]);
+
+        sinon.assert.calledOnceWithExactly(
+          fromConfigStub,
+          fakeGitHub,
+          'main',
+          sinon.match({releaseType: 'simple', extraFiles}),
+          sinon.match.any,
+          undefined
+        );
+        sinon.assert.calledOnce(createPullRequestsStub);
+      });
+
+      it('handles --extra-files with a path that starts with a bracket', async () => {
+        await parser.parseAsync([
+          'release-pr',
+          '--repo-url=googleapis/release-please-cli',
+          '--release-type=simple',
+          '--extra-files=[slug]/page.tsx,foo/bar.java',
+        ]);
+
+        sinon.assert.calledOnceWithExactly(
+          fromConfigStub,
+          fakeGitHub,
+          'main',
+          sinon.match({
+            releaseType: 'simple',
+            extraFiles: ['[slug]/page.tsx', 'foo/bar.java'],
+          }),
+          sinon.match.any,
+          undefined
+        );
+        sinon.assert.calledOnce(createPullRequestsStub);
+      });
+
       it('handles ruby --version-file', async () => {
         await parser.parseAsync(
           'release-pr --repo-url=googleapis/release-please-cli --release-type=ruby-yoshi --version-file=lib/foo/version.rb'
