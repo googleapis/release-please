@@ -42,6 +42,7 @@ export class ReleasePleaseConfig implements Updater {
       parsed = {packages: {}};
     }
     parsed['$schema'] = parsed['$schema'] ?? SCHEMA_URL;
+    parsed.packages = parsed.packages ?? {};
     parsed.packages[this.path] = releaserConfigToJsonConfig(this.config);
     if (content) {
       return jsonStringify(parsed, content);
