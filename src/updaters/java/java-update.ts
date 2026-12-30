@@ -14,6 +14,7 @@
 
 import {DefaultUpdater, UpdateOptions} from '../default';
 import {logger as defaultLogger, Logger} from '../../util/logger';
+import {detectLineEnding} from '../../util/line-endings';
 
 const INLINE_UPDATE_REGEX = /{x-version-update:([\w\-_]+):(current|released)}/;
 const BLOCK_START_REGEX =
@@ -75,6 +76,6 @@ export class JavaUpdate extends DefaultUpdater {
         newLines.push(line);
       }
     });
-    return newLines.join('\n');
+    return newLines.join(detectLineEnding(content));
   }
 }

@@ -18,6 +18,7 @@ import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {Version} from '../../src/version';
 import {Generic} from '../../src/updaters/generic';
+import {expect} from 'chai';
 
 const fixturesPath = './test/updaters/fixtures';
 
@@ -38,6 +39,16 @@ describe('Generic', () => {
       });
       const newContent = pom.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('preserves CRLF line endings', async () => {
+      const oldContent = 'a = 1\r\nv = "1.2.3" # x-release-please-version\r\n';
+      const pom = new Generic({
+        versionsMap: new Map<string, Version>(),
+        version: Version.parse('v1.3.0'),
+      });
+      expect(pom.updateContent(oldContent)).to.equal(
+        'a = 1\r\nv = "1.3.0" # x-release-please-version\r\n'
+      );
     });
   });
 });

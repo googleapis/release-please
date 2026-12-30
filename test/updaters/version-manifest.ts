@@ -114,5 +114,17 @@ describe('VersionManifest', () => {
       const newContent = javaAuthVersions.updateContent(oldContent);
       snapshot(newContent);
     });
+    it('preserves CRLF line endings', async () => {
+      const oldContent = 'google-cloud-trace:0.108.0-beta:0.108.0-beta\r\n';
+      const versions = new Map<string, Version>();
+      versions.set('google-cloud-trace', Version.parse('0.109.0'));
+      const javaAuthVersions = new VersionsManifest({
+        versionsMap: versions,
+        version: Version.parse('1.2.3'),
+      });
+      expect(javaAuthVersions.updateContent(oldContent)).to.equal(
+        'google-cloud-trace:0.109.0:0.109.0\r\n'
+      );
+    });
   });
 });

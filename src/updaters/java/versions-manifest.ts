@@ -15,6 +15,7 @@
 import {JavaUpdate} from './java-update';
 import {VersionsMap, Version} from '../../version';
 import {logger as defaultLogger, Logger} from '../../util/logger';
+import {detectLineEnding} from '../../util/line-endings';
 
 /**
  * Updates a versions.txt file which contains current versions of
@@ -65,7 +66,7 @@ export class VersionsManifest extends JavaUpdate {
         );
       }
     });
-    return newLines.join('\n');
+    return newLines.join(detectLineEnding(content));
   }
 
   static parseVersions(content: string): VersionsMap {
