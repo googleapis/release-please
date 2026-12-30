@@ -10,9 +10,9 @@
     "test:snap": "cross-env SNAPSHOT_UPDATE=1 LC_ALL=en npm test",
     "clean": "gts clean",
     "prepare": "npm run compile",
-    "lint": "gts check",
+    "lint": "cross-env DISABLE_V8_COMPILE_CACHE=1 gts check",
     "compile": "tsc -p .",
-    "fix": "gts fix",
+    "fix": "cross-env DISABLE_V8_COMPILE_CACHE=1 gts fix",
     "pretest": "npm run compile"
   },
   "files": [
