@@ -172,6 +172,11 @@ defaults (those are documented in comments)
 
   // BREAKING CHANGE only bumps semver minor if version < 1.0.0
   // absence defaults to false
+  // These pre-major options also apply to a package's first release when
+  // its manifest version is "0.0.0": the first version is bumped from
+  // 0.0.0 (e.g. feat => 0.0.1, BREAKING CHANGE => 0.1.0 with both options
+  // enabled) instead of jumping to the default initial version. Setting
+  // "initial-version" for the package overrides this.
   "bump-minor-pre-major": true,
 
   // feat commits bump semver patch instead of minor if version < 1.0.0

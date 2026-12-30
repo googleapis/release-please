@@ -114,6 +114,8 @@ export abstract class BaseStrategy implements Strategy {
   protected includeVInTag: boolean;
   protected includeVInReleaseName: boolean;
   protected initialVersion?: string;
+  protected bumpMinorPreMajor: boolean;
+  protected bumpPatchForMinorPreMajor: boolean;
   readonly pullRequestTitlePattern?: string;
   readonly pullRequestHeader?: string;
   readonly pullRequestFooter?: string;
@@ -135,9 +137,16 @@ export abstract class BaseStrategy implements Strategy {
     this.packageName = options.packageName;
     this.component =
       options.component || this.normalizeComponent(this.packageName);
+    this.bumpMinorPreMajor = options.bumpMinorPreMajor === true;
+    this.bumpPatchForMinorPreMajor =
+      options.bumpPatchForMinorPreMajor === true;
     this.versioningStrategy =
       options.versioningStrategy ||
-      new DefaultVersioningStrategy({logger: this.logger});
+      new DefaultVersioningStrategy({
+        logger: this.logger,
+        bumpMinorPreMajor: this.bumpMinorPreMajor,
+        bumpPatchForMinorPreMajor: this.bumpPatchForMinorPreMajor,
+      });
     this.targetBranch = options.targetBranch;
     this.repository = options.github.repository;
     this.changelogPath = options.changelogPath || DEFAULT_CHANGELOG_PATH;
@@ -570,6 +579,20 @@ export abstract class BaseStrategy implements Strategy {
       );
     }
 
+    // A package at 0.0.0 has no latest release, so the pre-major
+    // options would otherwise be ignored and the first release would
+    // jump to the default initial version. Bump from 0.0.0 instead.
+    // An explicit initial-version (and Release-As, handled above)
+    // still wins.
+    if (this.initialVersion) {
+      return Version.parse(this.initialVersion);
+    }
+    if (this.bumpMinorPreMajor || this.bumpPatchForMinorPreMajor) {
+      return await this.versioningStrategy.bump(
+        Version.parse('0.0.0'),
+        conventionalCommits
+      );
+    }
     return this.initialReleaseVersion();
   }
 
