@@ -323,6 +323,20 @@ describe('DefaultChangelogNotes', () => {
         expect(notes).to.is.string;
         safeSnapshot(notes);
       });
+      it('should handle html tags in BREAKING CHANGE notes', async () => {
+        const commits = [
+          buildMockCommit(
+            'feat!: move presets\n\nBREAKING CHANGE: extend presets as pkg/configs/<name> instead, not `<name>`'
+          ),
+        ];
+        const changelogNotes = new DefaultChangelogNotes();
+        const notes = await changelogNotes.buildNotes(
+          parseConventionalCommits(commits),
+          notesOptions
+        );
+        expect(notes).to.is.string;
+        safeSnapshot(notes);
+      });
       it('should include commit authors when enabled with username', async () => {
         const commits = [
           {
@@ -443,6 +457,36 @@ describe('DefaultChangelogNotes', () => {
       expect(parsedPullRequestBody!.releaseData[0].version?.toString()).to.eql(
         '1.2.3'
       );
+    });
+    it('should keep every component when a BREAKING CHANGE note has an html tag', async () => {
+      const notesOptions = {
+        owner: 'googleapis',
+        repository: 'java-asset',
+        version: '2.0.0',
+        previousTag: 'v1.0.0',
+        currentTag: 'v2.0.0',
+        targetBranch: 'main',
+      };
+      const commits = parseConventionalCommits([
+        buildMockCommit(
+          'feat!: move presets\n\nBREAKING CHANGE: extend presets as pkg/configs/<name> instead.'
+        ),
+      ]);
+      const changelogNotes = new DefaultChangelogNotes();
+      const notes = await changelogNotes.buildNotes(commits, notesOptions);
+      const pullRequestBody = new PullRequestBody(
+        ['pkg-a', 'pkg-b', 'pkg-c'].map(component => ({
+          component,
+          version: Version.parse('2.0.0'),
+          notes,
+        }))
+      );
+      const parsedPullRequestBody = PullRequestBody.parse(
+        pullRequestBody.toString()
+      );
+      expect(
+        parsedPullRequestBody!.releaseData.map(data => data.component)
+      ).to.eql(['pkg-a', 'pkg-b', 'pkg-c']);
     });
   });
 });
