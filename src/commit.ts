@@ -453,39 +453,64 @@ export function parseConventionalCommits(
   const conventionalCommits: ConventionalCommit[] = [];
 
   for (const commit of commits) {
-    for (const commitMessage of splitMessages(
-      preprocessCommitMessage(commit)
-    )) {
-      try {
-        for (const parsedCommit of parseCommits(commitMessage)) {
-          const breaking =
-            parsedCommit.notes.filter(note => note.title === 'BREAKING CHANGE')
-              .length > 0;
-          conventionalCommits.push({
-            sha: commit.sha,
-            message: parsedCommit.header,
-            files: commit.files,
-            pullRequest: commit.pullRequest,
-            type: parsedCommit.type,
-            scope: parsedCommit.scope,
-            bareMessage: parsedCommit.subject,
-            notes: parsedCommit.notes,
-            references: parsedCommit.references,
-            breaking,
-            author: commit.author,
-          });
-        }
-      } catch (_err) {
-        logger.debug(
-          `commit could not be parsed: ${commit.sha} ${
-            commit.message.split('\n')[0]
-          }`
-        );
-        logger.debug(`error message: ${_err}`);
-      }
+    const preprocessedMessage = preprocessCommitMessage(commit, logger);
+    let parsedCommits = parseCommitMessages(
+      commit,
+      preprocessedMessage,
+      logger
+    );
+    if (parsedCommits.length === 0 && preprocessedMessage !== commit.message) {
+      // An override that does not parse must not drop the commit, for
+      // example when the markers are only mentioned in prose. Fall back
+      // to the commit message and say so.
+      logger.warn(
+        'Ignoring BEGIN_COMMIT_OVERRIDE in pull request ' +
+          `#${commit.pullRequest?.number} body: the override could not ` +
+          'be parsed, using the commit message instead'
+      );
+      parsedCommits = parseCommitMessages(commit, commit.message, logger);
     }
+    conventionalCommits.push(...parsedCommits);
   }
 
+  return conventionalCommits;
+}
+
+function parseCommitMessages(
+  commit: Commit,
+  message: string,
+  logger: Logger
+): ConventionalCommit[] {
+  const conventionalCommits: ConventionalCommit[] = [];
+  for (const commitMessage of splitMessages(message)) {
+    try {
+      for (const parsedCommit of parseCommits(commitMessage)) {
+        const breaking =
+          parsedCommit.notes.filter(note => note.title === 'BREAKING CHANGE')
+            .length > 0;
+        conventionalCommits.push({
+          sha: commit.sha,
+          message: parsedCommit.header,
+          files: commit.files,
+          pullRequest: commit.pullRequest,
+          type: parsedCommit.type,
+          scope: parsedCommit.scope,
+          bareMessage: parsedCommit.subject,
+          notes: parsedCommit.notes,
+          references: parsedCommit.references,
+          breaking,
+          author: commit.author,
+        });
+      }
+    } catch (_err) {
+      logger.debug(
+        `commit could not be parsed: ${commit.sha} ${
+          commit.message.split('\n')[0]
+        }`
+      );
+      logger.debug(`error message: ${_err}`);
+    }
+  }
   return conventionalCommits;
 }
 
@@ -528,16 +553,39 @@ export function removePullRequestOverrides(commit: Commit): Commit {
   return {...commit, pullRequest: {...commit.pullRequest, body}};
 }
 
-function preprocessCommitMessage(commit: Commit): string {
+function preprocessCommitMessage(commit: Commit, logger: Logger): string {
   // look for 'BEGIN_COMMIT_OVERRIDE' section of pull request body
   if (commit.pullRequest) {
-    const overrideMessage = (
-      commit.pullRequest.body.split('BEGIN_COMMIT_OVERRIDE')[1] || ''
-    )
-      .split('END_COMMIT_OVERRIDE')[0]
-      .trim();
-    if (overrideMessage) {
-      return overrideMessage;
+    const body = commit.pullRequest.body;
+    // Only a complete block applies. A 'BEGIN_COMMIT_OVERRIDE' mentioned
+    // in prose, with no 'END_COMMIT_OVERRIDE' after it, must not replace
+    // the commit message: the text after the mention is not a commit
+    // message, it fails to parse, and the commit is dropped.
+    const markerRegex = /BEGIN_COMMIT_OVERRIDE|END_COMMIT_OVERRIDE/g;
+    let beginIndex = -1;
+    let match: RegExpExecArray | null;
+    while ((match = markerRegex.exec(body)) !== null) {
+      if (match[0] === 'BEGIN_COMMIT_OVERRIDE') {
+        // The last begin marker before an end marker opens the block,
+        // so a mention earlier in the body does not swallow a real one.
+        beginIndex = match.index;
+      } else if (beginIndex !== -1) {
+        const overrideMessage = body
+          .slice(beginIndex + 'BEGIN_COMMIT_OVERRIDE'.length, match.index)
+          .trim();
+        if (overrideMessage) {
+          return overrideMessage;
+        }
+        beginIndex = -1;
+      }
+    }
+    if (body.includes('BEGIN_COMMIT_OVERRIDE')) {
+      logger.warn(
+        'Ignoring BEGIN_COMMIT_OVERRIDE in pull request ' +
+          `#${commit.pullRequest.number} body: no complete ` +
+          'BEGIN_COMMIT_OVERRIDE/END_COMMIT_OVERRIDE block found, ' +
+          'using the commit message instead'
+      );
     }
   }
   return commit.message;
