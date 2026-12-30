@@ -17,7 +17,7 @@ import {Version} from '../version';
 import {logger as defaultLogger, Logger} from '../util/logger';
 
 const VERSION_REGEX =
-  /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(-(?<preRelease>[\w.]+))?(\+(?<build>[-\w.]+))?/;
+  /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(-(?<preRelease>[\w.]+))?(\+(?<build>[-\w.]+))?/g;
 const MAJOR_VERSION_REGEX = /\d+\b/;
 const SINGLE_VERSION_REGEX = /\b\d+\b/;
 const INLINE_UPDATE_REGEX =
@@ -52,7 +52,7 @@ export interface GenericUpdateOptions extends UpdateOptions {
  * content. The well known patterns are:
  *
  * 1. `x-release-please-version` if this string is found on the line,
- *    then replace a semver-looking string on that line with the next
+ *    then replace every semver-looking string on that line with the next
  *    version
  * 2. `x-release-please-major` if this string is found on the line,
  *    then replace an integer looking value with the next version's
