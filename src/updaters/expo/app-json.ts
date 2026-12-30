@@ -49,21 +49,24 @@ export class AppJson extends DefaultUpdater {
    * Given initial file contents, return updated contents.
    */
   updateContent(content: string, logger: Logger = defaultLogger): string {
-    const parsed = JSON.parse(content) as AppJson;
+    const parsed = JSON.parse(content) as AppJson | AppJson['expo'];
+    // Expo also supports a root config. An explicit expo object takes precedence.
+    // https://github.com/expo/fyi/blob/main/root-expo-object.md
+    const config = 'expo' in parsed ? parsed.expo : parsed;
 
     logger.info(
-      `updating Expo version from ${parsed.expo.version} to ${this.version}`
+      `updating Expo version from ${config.version} to ${this.version}`
     );
-    parsed.expo.version = this.version.toString();
+    config.version = this.version.toString();
 
-    if (parsed.expo.ios?.buildNumber) {
+    if (config.ios?.buildNumber) {
       logger.info(
-        `updating iOS version from ${parsed.expo.ios.buildNumber} to ${this.version}`
+        `updating iOS version from ${config.ios.buildNumber} to ${this.version}`
       );
-      parsed.expo.ios.buildNumber = this.version.toString();
+      config.ios.buildNumber = this.version.toString();
     }
 
-    if (parsed.expo.android?.versionCode) {
+    if (config.android?.versionCode) {
       // Android versionCode
       // https://developer.android.com/studio/publish/versioning#appversioning
       let expoMajorVersion = 0;
@@ -84,9 +87,9 @@ export class AppJson extends DefaultUpdater {
         this.version.minor * 100 +
         this.version.patch;
       logger.info(
-        `updating Android version from ${parsed.expo.android.versionCode} to ${versionCode}`
+        `updating Android version from ${config.android.versionCode} to ${versionCode}`
       );
-      parsed.expo.android.versionCode = versionCode;
+      config.android.versionCode = versionCode;
     }
 
     return jsonStringify(parsed, content);
