@@ -83,6 +83,14 @@ export class PHPYoshi extends BaseStrategy {
 
     const versionOverrides: {[key: string]: string} = {};
     commits.forEach(commit => {
+      if (commit.pullRequest?.commitOverrideTrusted === false) {
+        if (commit.pullRequest.body.includes('BEGIN_VERSION_OVERRIDE')) {
+          this.logger.warn(
+            `Ignoring BEGIN_VERSION_OVERRIDE in PR #${commit.pullRequest.number}: the pull request is not merged or its body was edited after merge by a user without write access`
+          );
+        }
+        return;
+      }
       Object.entries(
         parseVersionOverrides(commit.pullRequest?.body || '')
       ).forEach(([directory, version]) => {
