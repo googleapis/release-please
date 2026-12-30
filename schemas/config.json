@@ -280,6 +280,11 @@
           "type": "string",
           "format": "uri-reference"
         },
+        "extends": {
+          "description": "Path to a config file to extend, relative to this file's directory. The extended file is read from the same branch and must not itself have `extends`. Top-level values in this file replace those in the extended file, and `packages` entries are merged by path, one level deep. Arrays are replaced whole.",
+          "type": "string",
+          "minLength": 1
+        },
         "packages": {
           "description": "Per-path component configuration.",
           "type": "object",
@@ -464,11 +469,19 @@
           "type": "boolean"
         }
       },
-      "required": ["packages"]
+      "anyOf": [
+        {
+          "required": ["packages"]
+        },
+        {
+          "required": ["extends"]
+        }
+      ]
     }
   ],
   "properties": {
     "$schema": true,
+    "extends": true,
     "packages": true,
     "bootstrap-sha": true,
     "last-release-sha": true,

@@ -365,6 +365,51 @@ defaults (those are documented in comments)
 }
 ```
 
+### Extending another config file
+
+A config file can build on another one with the `extends` key. This avoids
+repeating the same configuration in several places, for example when a
+pre-release branch releases differently from the default branch but shares most
+of its packages.
+
+```js
+{
+  // path to the config file to extend, relative to the directory of this file
+  "extends": "release-please-config.base.json",
+
+  // replaces the same key in the base config
+  "versioning": "prerelease",
+  "prerelease-type": "beta",
+
+  "packages": {
+    // merged with the entry of the same path in the base config
+    "packages/a": {"changelog-path": "docs/CHANGES.md"},
+    // paths that are not in the base config are added
+    "packages/new": {}
+  }
+}
+```
+
+The extended file is read from the same branch as the file that extends it.
+The following rules apply when the two are merged:
+
+* Top-level keys in the extending file replace the same keys in the base file.
+* `packages` entries are merged by path, one level deep. A key in an entry
+  replaces the same key in the entry of the same path in the base file.
+* Arrays, such as `plugins` and `extra-files`, are replaced whole and are never
+  concatenated.
+* A top-level value in the extending file does not replace a value that a
+  package sets for itself in the base file. Name the package in `packages` to
+  change it.
+* The extending file does not need to list any packages. It can contain only
+  `extends` and the values that differ, and it takes its packages from the
+  base file. List a package in the extending file only to change it or add it.
+  The base file must still define `packages`.
+
+The extended file must be a path relative to the directory of the file that
+extends it (for example, `../shared.json`) and must stay within the repository.
+It must not have an `extends` key of its own.
+
 ## Subsequent Versions
 
 release-please tries to determine the next release based on the previous tagged
