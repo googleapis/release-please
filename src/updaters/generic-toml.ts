@@ -41,18 +41,24 @@ export class GenericToml implements Updater {
    */
   updateContent(content: string, logger: Logger = defaultLogger): string {
     let data: toml.JsonMap;
+    let plainData: toml.JsonMap;
     try {
       data = parseWith(content);
+      plainData = toml.parse(content);
     } catch (e) {
       logger.warn('Invalid toml, cannot be parsed', e);
       return content;
     }
 
-    const pointers: string[] = JSONPath({
-      path: this.jsonpath,
-      json: data,
-      resultType: 'pointer',
-    });
+    // Match against plain values, so that a filter such as
+    // `$.package[?(@.name=='foo')].version` compares strings. Both trees have
+    // the same shape, so the pointers also lead to the tagged values. Fall back
+    // to the tagged values for paths written against them, such as
+    // `@.name.value`.
+    let pointers = this.findPointers(plainData);
+    if (pointers.length === 0) {
+      pointers = this.findPointers(data);
+    }
     const paths = pointers.map(pointer => pointer.split('/').filter(Boolean));
     if (!paths || paths.length === 0) {
       logger.warn(`No entries modified in ${this.jsonpath}`);
@@ -66,5 +72,13 @@ export class GenericToml implements Updater {
     });
 
     return processed;
+  }
+
+  private findPointers(json: toml.JsonMap): string[] {
+    return JSONPath({
+      path: this.jsonpath,
+      json,
+      resultType: 'pointer',
+    });
   }
 }

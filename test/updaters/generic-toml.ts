@@ -79,5 +79,35 @@ describe('GenericToml', () => {
       expect(newContent).not.to.eql(oldContent);
       snapshot(newContent);
     });
+    describe('with a filter expression', () => {
+      const oldContent = readFileSync(
+        resolve(fixturesPath, './toml/uv.lock'),
+        'utf8'
+      ).replace(/\r\n/g, '\n');
+      const updated = oldContent.replace(
+        'name = "app"\nversion = "3.1.0"',
+        'name = "app"\nversion = "3.2.0"'
+      );
+      for (const jsonpath of [
+        "$.package[?(@.name=='app')].version",
+        '$.package[?(@.name==="app")].version',
+        // the workaround from #2455 keeps working
+        "$.package[?(@.name.value=='app')].version",
+      ]) {
+        it(`updates only the matching entry for ${jsonpath}`, async () => {
+          const updater = new GenericToml(jsonpath, Version.parse('3.2.0'));
+          const newContent = updater.updateContent(oldContent);
+          expect(newContent).to.eql(updated);
+        });
+      }
+      it('ignores a filter that matches nothing', async () => {
+        const updater = new GenericToml(
+          "$.package[?(@.name=='other')].version",
+          Version.parse('3.2.0')
+        );
+        const newContent = updater.updateContent(oldContent);
+        expect(newContent).to.eql(oldContent);
+      });
+    });
   });
 });
