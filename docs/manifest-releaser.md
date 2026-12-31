@@ -181,6 +181,14 @@ defaults (those are documented in comments)
   // setting the type of prerelease in case of prerelease strategy
   "prerelease-type": "beta",
 
+  // parse commit headers that are not Conventional Commits, such as headers
+  // that start with a gitmoji or a ticket key. A JavaScript regular expression
+  // with the named groups `type`, `subject`, and optionally `scope` and
+  // `breaking`. A matching header is parsed as `<type>(<scope>)!: <subject>`.
+  // See docs/customizing.md#commit-headers
+  // absence defaults to parsing every header as a Conventional Commit
+  "commit-header-pattern": "^\\[[A-Z]+-\\d+\\] (?<type>\\w+)(?:\\((?<scope>[^()]*)\\))?(?<breaking>!)?: (?<subject>.+)$",
+
   // set default conventional commit => changelog sections mapping/appearance.
   // absence defaults to https://git.io/JqCZL
   "changelog-sections": [...],

@@ -14,6 +14,7 @@
 
 import {describe, it, beforeEach, afterEach} from 'mocha';
 import {Manifest} from '../src/manifest';
+import {compileCommitHeaderPattern} from '../src/commit';
 import {GitHub, ReleaseOptions} from '../src/github';
 import * as githubModule from '../src/github';
 import * as sinon from 'sinon';
@@ -734,6 +735,109 @@ describe('Manifest', () => {
       expect(
         manifest.repositoryConfig['packages/bot-config-utils'].changelogHost
       ).to.eql('https://override.example.com');
+    });
+
+    it('should read commit header pattern from manifest', async () => {
+      const getFileContentsStub = sandbox.stub(
+        github,
+        'getFileContentsOnBranch'
+      );
+      getFileContentsStub
+        .withArgs('release-please-config.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/config/commit-header-pattern.json'
+          )
+        )
+        .withArgs('.release-please-manifest.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/versions/versions.json'
+          )
+        );
+      const manifest = await Manifest.fromManifest(
+        github,
+        github.repository.defaultBranch
+      );
+      const rootPattern = manifest.repositoryConfig['.'].commitHeaderPattern;
+      const ticketPattern =
+        manifest.repositoryConfig['packages/ticket'].commitHeaderPattern;
+      expect(rootPattern).to.be.instanceOf(RegExp);
+      expect(rootPattern!.flags).to.eql('u');
+      expect(rootPattern!.exec('✨ feat(api): add x')?.groups).to.include({
+        type: 'feat',
+        scope: 'api',
+        subject: 'add x',
+      });
+      expect(ticketPattern!.exec('[ABC-1] fix: y')?.groups).to.include({
+        type: 'fix',
+        subject: 'y',
+      });
+      expect(ticketPattern!.exec('✨ feat(api): add x')).to.be.null;
+    });
+
+    it('should throw a configuration error for an invalid commit header pattern', async () => {
+      const getFileContentsStub = sandbox.stub(
+        github,
+        'getFileContentsOnBranch'
+      );
+      getFileContentsStub
+        .withArgs('release-please-config.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/config/commit-header-pattern-invalid.json'
+          )
+        )
+        .withArgs('.release-please-manifest.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/versions/versions.json'
+          )
+        );
+      await assert.rejects(
+        async () => {
+          await Manifest.fromManifest(github, github.repository.defaultBranch);
+        },
+        e =>
+          e instanceof ConfigurationError &&
+          e.message.includes(
+            'commit-header-pattern is not a valid regular expression'
+          )
+      );
+    });
+
+    it('should throw a configuration error for a commit header pattern without a required group', async () => {
+      const getFileContentsStub = sandbox.stub(
+        github,
+        'getFileContentsOnBranch'
+      );
+      getFileContentsStub
+        .withArgs('release-please-config.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/config/commit-header-pattern-missing-group.json'
+          )
+        )
+        .withArgs('.release-please-manifest.json', 'main')
+        .resolves(
+          buildGitHubFileContent(
+            fixturesPath,
+            'manifest/versions/versions.json'
+          )
+        );
+      await assert.rejects(
+        async () => {
+          await Manifest.fromManifest(github, github.repository.defaultBranch);
+        },
+        e =>
+          e instanceof ConfigurationError &&
+          e.message.includes('is missing the named group(s) (?<subject>...)')
+      );
     });
 
     it('should read changelog type from manifest', async () => {
@@ -1583,6 +1687,84 @@ describe('Manifest', () => {
   });
 
   describe('buildPullRequests', () => {
+    describe('with a commit header pattern', () => {
+      beforeEach(() => {
+        mockReleases(sandbox, github, [
+          {
+            id: 123456,
+            sha: 'abc123',
+            tagName: 'v1.0.0',
+            url: 'https://github.com/fake-owner/fake-repo/releases/tag/v1.0.0',
+          },
+        ]);
+        mockCommits(sandbox, github, [
+          {
+            sha: 'def456',
+            message: '✨ feat(standards): add the merge check',
+            files: [],
+          },
+          {
+            sha: 'abc123',
+            message: 'chore: release 1.0.0',
+            files: [],
+            pullRequest: {
+              headBranchName: 'release-please/branches/main',
+              baseBranchName: 'main',
+              number: 123,
+              title: 'chore: release 1.0.0',
+              body: '',
+              labels: [],
+              files: [],
+              sha: 'abc123',
+            },
+          },
+        ]);
+      });
+
+      it('releases a matching feat commit as a minor version', async () => {
+        const manifest = new Manifest(
+          github,
+          'main',
+          {
+            '.': {
+              releaseType: 'simple',
+              commitHeaderPattern: compileCommitHeaderPattern(
+                String.raw`^\p{Extended_Pictographic}\uFE0F?\s+(?<type>\w+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>.+)$`
+              ),
+            },
+          },
+          {
+            '.': Version.parse('1.0.0'),
+          }
+        );
+        const pullRequests = await manifest.buildPullRequests();
+        expect(pullRequests).lengthOf(1);
+        const pullRequest = pullRequests[0];
+        expect(pullRequest.version?.toString()).to.eql('1.1.0');
+        const body = pullRequest.body.toString();
+        expect(body).to.include('### Features');
+        expect(body).to.include('**standards:** add the merge check');
+        expect(body).to.not.include('✨');
+      });
+
+      it('skips the commit without the pattern', async () => {
+        const manifest = new Manifest(
+          github,
+          'main',
+          {
+            '.': {
+              releaseType: 'simple',
+            },
+          },
+          {
+            '.': Version.parse('1.0.0'),
+          }
+        );
+        const pullRequests = await manifest.buildPullRequests();
+        expect(pullRequests).lengthOf(0);
+      });
+    });
+
     describe('with basic config', () => {
       beforeEach(() => {
         mockReleases(sandbox, github, [

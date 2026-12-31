@@ -1,0 +1,7 @@
+{
+  "release-type": "simple",
+  "commit-header-pattern": "^(?<type>\\w+: (?<subject>.+)$",
+  "packages": {
+    ".": {}
+  }
+}

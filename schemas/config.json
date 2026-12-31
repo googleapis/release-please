@@ -24,6 +24,10 @@
           "description": "Configuration option for the prerelease versioning strategy. If prerelease strategy used and type set, will set the prerelease part of the version to the provided value in case prerelease part is not present.",
           "type": "string"
         },
+        "commit-header-pattern": {
+          "description": "A JavaScript regular expression for commit headers that are not Conventional Commits, such as headers that start with a gitmoji or a ticket key. It must have the named groups `type` and `subject`, and may have `scope` and `breaking`. A matching header is parsed as `<type>(<scope>)!: <subject>`, and other headers are parsed as before.",
+          "type": "string"
+        },
         "versioning": {
           "description": "Versioning strategy. Defaults to `default`",
           "type": "string"
@@ -485,6 +489,7 @@
     "bump-minor-pre-major": true,
     "bump-patch-for-minor-pre-major": true,
     "prerelease-type": true,
+    "commit-header-pattern": true,
     "versioning": true,
     "changelog-sections": true,
     "release-as": true,

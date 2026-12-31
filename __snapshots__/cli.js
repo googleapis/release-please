@@ -229,6 +229,10 @@ Options:
   --versioning-strategy             strategy used for bumping versions
         [choices: "always-bump-major", "always-bump-minor", "always-bump-patch",
                    "default", "prerelease", "service-pack"] [default: "default"]
+  --commit-header-pattern           regular expression for commit headers that
+                                    are not Conventional Commits, with the named
+                                    groups type, subject, and optionally scope
+                                    and breaking                        [string]
   --changelog-path                  where can the CHANGELOG be found in the
                                     project?  [string] [default: "CHANGELOG.md"]
   --changelog-type                  type of changelog to build

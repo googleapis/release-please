@@ -368,7 +368,13 @@ function hasExtendedContext(line: string) {
   return false;
 }
 
-function parseCommits(message: string): parser.ConventionalChangelogCommit[] {
+function parseCommits(
+  commitMessage: string,
+  headerPattern?: RegExp
+): parser.ConventionalChangelogCommit[] {
+  const message = headerPattern
+    ? toConventionalMessage(commitMessage, headerPattern)
+    : commitMessage;
   let ast: parser.Message;
   try {
     ast = parser.parser(message);
@@ -409,6 +415,127 @@ function sanitizeBodyScopes(message: string): string {
   return lines.join('\n');
 }
 
+const REQUIRED_HEADER_PATTERN_GROUPS = ['type', 'subject'];
+
+/**
+ * Compiles the `commit-header-pattern` option: the source of a regular
+ * expression that matches a commit header and captures the named groups
+ * `type` and `subject`, and optionally `scope` and `breaking`.
+ *
+ * @param {string} pattern The regular expression source
+ * @returns {RegExp} The pattern compiled with the `u` flag
+ * @throws {Error} If the pattern is invalid or lacks a required group
+ */
+export function compileCommitHeaderPattern(pattern: string): RegExp {
+  let headerPattern: RegExp;
+  try {
+    headerPattern = new RegExp(pattern, 'u');
+  } catch (err) {
+    throw new Error(
+      `commit-header-pattern is not a valid regular expression: ${
+        (err as Error).message
+      }`
+    );
+  }
+  const groupNames = namedGroupsOf(pattern);
+  const missingGroups = REQUIRED_HEADER_PATTERN_GROUPS.filter(
+    group => !groupNames.includes(group)
+  );
+  if (missingGroups.length > 0) {
+    throw new Error(
+      `commit-header-pattern ${pattern} is missing the named group(s) ${missingGroups
+        .map(group => `(?<${group}>...)`)
+        .join(', ')}`
+    );
+  }
+  return headerPattern;
+}
+
+function namedGroupsOf(pattern: string): string[] {
+  // The empty alternative always matches, and the match lists every named
+  // group of the pattern, matched or not.
+  const match = new RegExp(`(?:${pattern})|`, 'u').exec('');
+  return Object.keys(match?.groups ?? {});
+}
+
+/**
+ * Rebuilds a header matched by the `commit-header-pattern` option as the
+ * Conventional Commits header `<type>(<scope>)!: <subject>`.
+ *
+ * @returns {string | undefined} The rebuilt header, or undefined if the
+ *   header does not match the pattern
+ */
+function toConventionalHeader(
+  header: string,
+  headerPattern: RegExp
+): string | undefined {
+  const groups = headerPattern.exec(header)?.groups;
+  if (!groups?.type || !groups.subject) {
+    return undefined;
+  }
+  const scope = groups.scope ? `(${groups.scope})` : '';
+  const breaking = groups.breaking ? '!' : '';
+  return `${groups.type}${scope}${breaking}: ${groups.subject}`;
+}
+
+function withoutCarriageReturn(line: string): string {
+  return line.endsWith('\r') ? line.slice(0, -1) : line;
+}
+
+/**
+ * Replaces the header of a message, its first line that is not blank, with
+ * the Conventional Commits header if it matches the `commit-header-pattern`
+ * option. The body and footers are not changed.
+ */
+function toConventionalMessage(message: string, headerPattern: RegExp): string {
+  const lines = message.split('\n');
+  const headerIndex = lines.findIndex(line => line.trim() !== '');
+  if (headerIndex === -1) {
+    return message;
+  }
+  const line = lines[headerIndex];
+  const header = withoutCarriageReturn(line);
+  const conventionalHeader = toConventionalHeader(header, headerPattern);
+  if (conventionalHeader === undefined) {
+    return message;
+  }
+  lines[headerIndex] = conventionalHeader + line.slice(header.length);
+  return lines.join('\n');
+}
+
+/**
+ * Splits a squashed message before every paragraph whose first line matches
+ * the `commit-header-pattern` option, the same way a squashed message is
+ * split before a Conventional Commits header.
+ */
+function splitBeforeMatchingHeaders(
+  message: string,
+  headerPattern: RegExp
+): string[] {
+  const lines = message.split('\n');
+  const isMatchingHeaderAfterBlankLine = (index: number) =>
+    index >= 2 &&
+    withoutCarriageReturn(lines[index - 1]) === '' &&
+    toConventionalHeader(withoutCarriageReturn(lines[index]), headerPattern) !==
+      undefined;
+  const headerIndexes = lines
+    .map((_line, index) => index)
+    .filter(isMatchingHeaderAfterBlankLine);
+  const messageStarts = [0, ...headerIndexes];
+  return messageStarts
+    .map((start, i) => {
+      const nextStart = messageStarts[i + 1];
+      if (nextStart === undefined) {
+        return lines.slice(start).join('\n');
+      }
+      const blankLineIndex = nextStart - 1;
+      return withoutCarriageReturn(
+        lines.slice(start, blankLineIndex).join('\n')
+      );
+    })
+    .filter(Boolean);
+}
+
 /**
  * Splits a commit message into multiple messages based on conventional commit format and nested commit blocks.
  * This function is capable of:
@@ -416,11 +543,13 @@ function sanitizeBodyScopes(message: string): string {
  * 2. Extracting nested commits enclosed in BEGIN_NESTED_COMMIT/END_NESTED_COMMIT blocks.
  * 3. Preserving the original message structure outside of nested commit blocks.
  * 4. Handling multiple nested commits and conventional commits in a single message.
+ * 5. Separating commits whose header matches the `commit-header-pattern` option.
  *
  * @param message The input commit message string
+ * @param headerPattern The compiled `commit-header-pattern` option, if set
  * @returns An array of individual commit messages
  */
-function splitMessages(message: string): string[] {
+function splitMessages(message: string, headerPattern?: RegExp): string[] {
   const parts = message.split('BEGIN_NESTED_COMMIT');
   const messages = [parts.shift()!];
   for (const part of parts) {
@@ -434,13 +563,22 @@ function splitMessages(message: string): string[] {
       /\r?\n\r?\n(?=(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\(.*?\))?: )/
     )
     .filter(Boolean);
-  return [...conventionalCommits, ...messages.slice(1)];
+  const squashedCommits = headerPattern
+    ? conventionalCommits.flatMap(commitMessage =>
+        splitBeforeMatchingHeaders(commitMessage, headerPattern)
+      )
+    : conventionalCommits;
+  return [...squashedCommits, ...messages.slice(1)];
 }
 
 /**
  * Given a list of raw commits, parse and expand into conventional commits.
  *
  * @param commits {Commit[]} The input commits
+ * @param logger {Logger} Optional. Logs the commits that cannot be parsed
+ * @param headerPattern {RegExp} Optional. The compiled `commit-header-pattern`
+ *   option: a header that matches it is parsed as the Conventional Commits
+ *   header built from its named groups
  *
  * @returns {ConventionalCommit[]} Parsed and expanded commits. There may be
  *   more commits returned as a single raw commit may contain multiple release
@@ -448,16 +586,18 @@ function splitMessages(message: string): string[] {
  */
 export function parseConventionalCommits(
   commits: Commit[],
-  logger: Logger = defaultLogger
+  logger: Logger = defaultLogger,
+  headerPattern?: RegExp
 ): ConventionalCommit[] {
   const conventionalCommits: ConventionalCommit[] = [];
 
   for (const commit of commits) {
     for (const commitMessage of splitMessages(
-      preprocessCommitMessage(commit)
+      preprocessCommitMessage(commit),
+      headerPattern
     )) {
       try {
-        for (const parsedCommit of parseCommits(commitMessage)) {
+        for (const parsedCommit of parseCommits(commitMessage, headerPattern)) {
           const breaking =
             parsedCommit.notes.filter(note => note.title === 'BREAKING CHANGE')
               .length > 0;

@@ -16,6 +16,7 @@ import {describe, it} from 'mocha';
 
 import {expect} from 'chai';
 import {
+  compileCommitHeaderPattern,
   parseConventionalCommits,
   removePullRequestOverrides,
   ConventionalCommit,
@@ -392,6 +393,275 @@ describe('parseConventionalCommits', () => {
   //   expect(conventionalCommits[0].type).to.equal('docs');
   //   expect(conventionalCommits[0].scope).is.null;
   // });
+
+  describe('with a commit header pattern', () => {
+    const gitmojiHeaderPattern = compileCommitHeaderPattern(
+      String.raw`^(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|:[\w+-]+:)\s+(?<type>\w+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>.+)$`
+    );
+    const ticketHeaderPattern = compileCommitHeaderPattern(
+      String.raw`^\[[A-Z]+-\d+\] (?<type>\w+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>.+)$`
+    );
+    const parseWithPattern = (message: string, headerPattern: RegExp) =>
+      parseConventionalCommits(
+        [buildMockCommit(message)],
+        undefined,
+        headerPattern
+      );
+    const parsePlain = (message: string) =>
+      parseConventionalCommits([buildMockCommit(message)]);
+    const withoutSha = (commits: ConventionalCommit[]) =>
+      commits.map(commit => ({...commit, sha: ''}));
+
+    const gitmojiHeaders = [
+      [
+        '✨ feat(standards): add the merge check',
+        'feat(standards): add the merge check',
+      ],
+      ['🐛 fix: stop the crash', 'fix: stop the crash'],
+      ['⚡️ perf: load less', 'perf: load less'],
+      [':sparkles: feat: add the list method', 'feat: add the list method'],
+      ['🧑‍💻 chore: improve the scripts', 'chore: improve the scripts'],
+      ['💥 feat!: drop the old flag', 'feat!: drop the old flag'],
+      [
+        '💥 feat: drop the old flag\n\nBREAKING CHANGE: the flag is gone\nFixes #123',
+        'feat: drop the old flag\n\nBREAKING CHANGE: the flag is gone\nFixes #123',
+      ],
+      ['✨ feat: add the list method\r\n\r\nbody', 'feat: add the list method'],
+    ];
+    for (const [gitmojiHeader, plainHeader] of gitmojiHeaders) {
+      it(`parses ${JSON.stringify(
+        gitmojiHeader.split('\n')[0].trimEnd()
+      )} like the plain header`, () => {
+        const parsed = parseWithPattern(gitmojiHeader, gitmojiHeaderPattern);
+        const plain = parsePlain(plainHeader);
+        expect(plain).lengthOf(1);
+        expect(withoutSha(parsed)).to.eql(withoutSha(plain));
+      });
+    }
+
+    it('builds the type, scope, subject and header from the named groups', () => {
+      const [commit] = parseWithPattern(
+        '✨ feat(standards): add the merge check',
+        gitmojiHeaderPattern
+      );
+      expect(commit.type).to.equal('feat');
+      expect(commit.scope).to.equal('standards');
+      expect(commit.bareMessage).to.equal('add the merge check');
+      expect(commit.message).to.equal('feat(standards): add the merge check');
+      expect(commit.breaking).to.be.false;
+    });
+
+    it('ignores named groups other than type, scope, breaking and subject', () => {
+      const headerPattern = compileCommitHeaderPattern(
+        String.raw`^(?<gitmoji>✨|🐛|⚡)\uFE0F? (?<type>\w*)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>.*)$`
+      );
+      const parsed = parseWithPattern(
+        '⚡️ perf(api): load less',
+        headerPattern
+      );
+      expect(withoutSha(parsed)).to.eql(
+        withoutSha(parsePlain('perf(api): load less'))
+      );
+    });
+
+    it('parses a header with a ticket key', () => {
+      const [commit] = parseWithPattern(
+        '[ABC-123] fix(api): handle empty pages',
+        ticketHeaderPattern
+      );
+      expect(commit.type).to.equal('fix');
+      expect(commit.scope).to.equal('api');
+      expect(commit.bareMessage).to.equal('handle empty pages');
+      expect(commit.breaking).to.be.false;
+    });
+
+    it('marks a breaking change from the breaking group', () => {
+      const [commit] = parseWithPattern(
+        '[ABC-123] feat!: drop the old flag',
+        ticketHeaderPattern
+      );
+      expect(commit.type).to.equal('feat');
+      expect(commit.breaking).to.be.true;
+      expect(commit.notes).to.eql([
+        {title: 'BREAKING CHANGE', text: 'drop the old flag'},
+      ]);
+    });
+
+    it('marks a breaking change from any non-empty breaking group', () => {
+      const headerPattern = compileCommitHeaderPattern(
+        String.raw`^(?:(?<breaking>💥)|\p{Extended_Pictographic}\uFE0F?) (?<type>\w+): (?<subject>.+)$`
+      );
+      const [breakingCommit] = parseWithPattern(
+        '💥 feat: drop the old flag',
+        headerPattern
+      );
+      const [featureCommit] = parseWithPattern(
+        '✨ feat: add the list method',
+        headerPattern
+      );
+      expect(breakingCommit.breaking).to.be.true;
+      expect(featureCommit.breaking).to.be.false;
+    });
+
+    it('marks a breaking change from a BREAKING CHANGE footer', () => {
+      const [commit] = parseWithPattern(
+        '[ABC-123] feat: drop the old flag\n\nBREAKING CHANGE: the flag is gone',
+        ticketHeaderPattern
+      );
+      expect(commit.breaking).to.be.true;
+      expect(commit.notes).to.eql([
+        {title: 'BREAKING CHANGE', text: 'the flag is gone'},
+      ]);
+    });
+
+    it('parses a header that does not match the pattern unchanged', () => {
+      const messages = [
+        'feat(api): add the list method',
+        'fix!: stop the crash',
+        'chore: update the scripts\n\nRelease-As: 2.0.0',
+      ];
+      for (const message of messages) {
+        expect(
+          withoutSha(parseWithPattern(message, gitmojiHeaderPattern))
+        ).to.eql(withoutSha(parsePlain(message)));
+      }
+    });
+
+    it('skips a header that matches neither the pattern nor Conventional Commits', () => {
+      expect(parseWithPattern('✨ add a feature', gitmojiHeaderPattern)).to.eql(
+        []
+      );
+      expect(
+        parseWithPattern(':sparkles: Add a feature', gitmojiHeaderPattern)
+      ).to.eql([]);
+    });
+
+    it('skips a blank message', () => {
+      expect(parseWithPattern(' \n ', gitmojiHeaderPattern)).to.eql([]);
+    });
+
+    it('skips a header with a prefix when no pattern is set', () => {
+      expect(parsePlain('✨ feat: add the list method')).to.eql([]);
+      expect(parsePlain('[ABC-123] fix: handle empty pages')).to.eql([]);
+    });
+
+    it('splits a squashed message before matching headers', () => {
+      const message = [
+        '✨ feat(api): add the list method',
+        '',
+        '🐛 fix(api): stop the timeout',
+        '',
+        'fix: handle empty pages',
+        '',
+        '✨ this paragraph is part of the body',
+        '',
+        ':memo: docs: describe the list method',
+      ].join('\n');
+      const commits = parseWithPattern(message, gitmojiHeaderPattern);
+      expect(
+        commits.map(({type, scope, bareMessage}) => ({
+          type,
+          scope,
+          bareMessage,
+        }))
+      ).to.eql([
+        {type: 'feat', scope: 'api', bareMessage: 'add the list method'},
+        {type: 'fix', scope: 'api', bareMessage: 'stop the timeout'},
+        {type: 'fix', scope: null, bareMessage: 'handle empty pages'},
+        {type: 'docs', scope: null, bareMessage: 'describe the list method'},
+      ]);
+    });
+
+    it('splits a squashed message with CRLF line endings', () => {
+      const message = '✨ feat: add a\r\n\r\n🐛 fix: stop b\r\n';
+      const commits = parseWithPattern(message, gitmojiHeaderPattern);
+      expect(commits.map(commit => commit.message)).to.eql([
+        'feat: add a',
+        'fix: stop b',
+      ]);
+    });
+
+    it('parses nested commits with matching headers', () => {
+      const message = [
+        '🔧 chore: update the generated code',
+        '',
+        'BEGIN_NESTED_COMMIT',
+        '✨ feat(api): add the list method',
+        'END_NESTED_COMMIT',
+        'BEGIN_NESTED_COMMIT',
+        '[ABC-123] fix(api): stop the timeout',
+        'END_NESTED_COMMIT',
+      ].join('\n');
+      const gitmojiCommits = parseWithPattern(message, gitmojiHeaderPattern);
+      expect(gitmojiCommits.map(commit => commit.message)).to.eql([
+        'chore: update the generated code',
+        'feat(api): add the list method',
+      ]);
+      const ticketCommits = parseWithPattern(message, ticketHeaderPattern);
+      expect(ticketCommits.map(commit => commit.message)).to.eql([
+        'fix(api): stop the timeout',
+      ]);
+    });
+  });
+});
+
+describe('compileCommitHeaderPattern', () => {
+  it('compiles a pattern with the u flag', () => {
+    const headerPattern = compileCommitHeaderPattern(
+      String.raw`^\p{Extended_Pictographic} (?<type>\w+): (?<subject>.+)$`
+    );
+    expect(headerPattern.flags).to.equal('u');
+    expect(headerPattern.exec('✨ feat: add x')?.groups).to.include({
+      type: 'feat',
+      subject: 'add x',
+    });
+  });
+
+  it('accepts the optional scope and breaking groups', () => {
+    const headerPattern = compileCommitHeaderPattern(
+      String.raw`^(?<type>\w+)(?:\((?<scope>\w+)\))?(?<breaking>!)?: (?<subject>.+)$`
+    );
+    expect(headerPattern.exec('feat(api)!: add x')?.groups).to.include({
+      type: 'feat',
+      scope: 'api',
+      breaking: '!',
+      subject: 'add x',
+    });
+  });
+
+  it('rejects an invalid regular expression', () => {
+    expect(() =>
+      compileCommitHeaderPattern('^(?<type>\\w+: (?<subject>.+)$')
+    ).to.throw(
+      /^commit-header-pattern is not a valid regular expression: Invalid regular expression/
+    );
+  });
+
+  it('rejects a pattern that is only valid without the u flag', () => {
+    expect(() =>
+      compileCommitHeaderPattern('^(?<type>\\w+)\\: (?<subject>.+)$')
+    ).to.throw(/not a valid regular expression/);
+  });
+
+  it('rejects a pattern without the type group', () => {
+    expect(() =>
+      compileCommitHeaderPattern('^(\\w+): (?<subject>.+)$')
+    ).to.throw(
+      'commit-header-pattern ^(\\w+): (?<subject>.+)$ is missing the named group(s) (?<type>...)'
+    );
+  });
+
+  it('rejects a pattern without the subject group', () => {
+    expect(() => compileCommitHeaderPattern('^(?<type>\\w+): .+$')).to.throw(
+      'is missing the named group(s) (?<subject>...)'
+    );
+  });
+
+  it('rejects a pattern without named groups', () => {
+    expect(() => compileCommitHeaderPattern('^(\\w+): (.+)$')).to.throw(
+      'is missing the named group(s) (?<type>...), (?<subject>...)'
+    );
+  });
 });
 
 describe('removePullRequestOverrides', () => {

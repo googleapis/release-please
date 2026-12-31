@@ -61,6 +61,7 @@ function releaserConfigToJsonConfig(
     'release-type': config.releaseType,
     'bump-minor-pre-major': config.bumpMinorPreMajor,
     'bump-patch-for-minor-pre-major': config.bumpPatchForMinorPreMajor,
+    'commit-header-pattern': config.commitHeaderPattern?.source,
     'changelog-sections': config.changelogSections,
     'release-as': config.releaseAs,
     'skip-github-release': config.skipGithubRelease,
