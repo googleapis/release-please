@@ -1,0 +1,54 @@
+{
+  "repository": {
+    "ref": {
+      "target": {
+        "history": {
+          "nodes": [
+            {
+              "associatedPullRequests": {
+                "nodes": [null]
+              },
+              "sha": "3f1c9d2e7a4b5c6d8e9f0a1b2c3d4e5f6a7b8c9d",
+              "message": "fix: change merged in a repository the token cannot read"
+            },
+            {
+              "associatedPullRequests": {
+                "nodes": [
+                  null,
+                  {
+                    "number": 8,
+                    "title": "feat: feature merged in this repository",
+                    "baseRefName": "main",
+                    "headRefName": "feature-branch",
+                    "labels": {
+                      "nodes": []
+                    },
+                    "body": "",
+                    "mergeCommit": {
+                      "oid": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b"
+                    },
+                    "files": {
+                      "nodes": [
+                        {
+                          "path": "README.md"
+                        }
+                      ],
+                      "pageInfo": {
+                        "hasNextPage": false
+                      }
+                    }
+                  }
+                ]
+              },
+              "sha": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+              "message": "feat: feature merged in this repository (#8)"
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": false
+          }
+        }
+      }
+    }
+  }
+}

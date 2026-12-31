@@ -329,6 +329,12 @@ export class GitHub implements Scm {
     }
     const history = response.repository.ref.target.history;
     const commits = (history.nodes || []) as GraphQLCommit[];
+    // GitHub returns null in place of an associated pull request that the
+    // token cannot read, such as one in the upstream repository of a fork.
+    for (const commit of commits) {
+      commit.associatedPullRequests.nodes =
+        commit.associatedPullRequests.nodes.filter(pr => pr !== null);
+    }
     // Count the number of pull requests associated with each merge commit. This is
     // used in the next step to make sure we only find pull requests with a
     // merge commit that contain 1 merged commit.
