@@ -417,6 +417,8 @@ export abstract class BaseStrategy implements Strategy {
     const extraFileUpdates: Update[] = [];
     for (const extraFile of this.extraFiles) {
       if (typeof extraFile === 'object') {
+        const patterns =
+          extraFile.type === 'generic' ? genericPatterns(extraFile) : undefined;
         const paths = await this.extraFilePaths(extraFile);
         for (const path of paths) {
           switch (extraFile.type) {
@@ -427,7 +429,8 @@ export abstract class BaseStrategy implements Strategy {
                 updater: new Generic({
                   version,
                   versionsMap,
-                  dateFormat: dateFormat,
+                  dateFormat,
+                  ...patterns,
                 }),
               });
               break;
@@ -784,4 +787,27 @@ export abstract class BaseStrategy implements Strategy {
     // Strip any trailing slashes and return
     return file.replace(/\/+$/, '');
   }
+}
+
+function genericPatterns(file: Extract<ExtraFile, {type: 'generic'}>) {
+  function pattern(
+    key: 'inline-update-regex' | 'block-start-regex' | 'block-end-regex'
+  ) {
+    const value = file[key];
+    if (value === undefined) return undefined;
+    if (typeof value !== 'string' || !value) {
+      throw new Error(`Expected non-empty ${key} for ${file.path}`);
+    }
+    try {
+      return new RegExp(value);
+    } catch (err) {
+      throw new Error(`Invalid ${key} for ${file.path}: ${err}`);
+    }
+  }
+
+  return {
+    inlineUpdateRegex: pattern('inline-update-regex'),
+    blockStartRegex: pattern('block-start-regex'),
+    blockEndRegex: pattern('block-end-regex'),
+  };
 }

@@ -229,6 +229,24 @@
                     "description": "The path to the file.",
                     "type": "string"
                   },
+                  "inline-update-regex": {
+                    "description": "Regular expression matching a line to update.",
+                    "type": "string",
+                    "format": "regex",
+                    "minLength": 1
+                  },
+                  "block-start-regex": {
+                    "description": "Regular expression marking the start of a block to update.",
+                    "type": "string",
+                    "format": "regex",
+                    "minLength": 1
+                  },
+                  "block-end-regex": {
+                    "description": "Regular expression marking the end of a block to update.",
+                    "type": "string",
+                    "format": "regex",
+                    "minLength": 1
+                  },
                   "glob": {
                     "description": "Whether to treat the path as a glob. Defaults to `false`.",
                     "type": "boolean"
