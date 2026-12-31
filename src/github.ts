@@ -86,9 +86,7 @@ interface GraphQLCommit {
   message: string;
   author?: GraphQLCommitAuthor;
   associatedPullRequests: {
-    // null in place of a pull request the token cannot read, such as one in
-    // the upstream repository of a fork
-    nodes: (GraphQLPullRequest | null)[];
+    nodes: GraphQLPullRequest[];
   };
 }
 
@@ -114,12 +112,6 @@ interface GraphQLPullRequest {
       hasNextPage: boolean;
     };
   };
-}
-
-function readablePullRequests(commit: GraphQLCommit): GraphQLPullRequest[] {
-  return commit.associatedPullRequests.nodes.filter(
-    (pullRequest): pullRequest is GraphQLPullRequest => pullRequest !== null
-  );
 }
 
 interface CommitHistory {
@@ -337,12 +329,18 @@ export class GitHub implements Scm {
     }
     const history = response.repository.ref.target.history;
     const commits = (history.nodes || []) as GraphQLCommit[];
+    // GitHub returns null in place of an associated pull request that the
+    // token cannot read, such as one in the upstream repository of a fork.
+    for (const commit of commits) {
+      commit.associatedPullRequests.nodes =
+        commit.associatedPullRequests.nodes.filter(pr => pr !== null);
+    }
     // Count the number of pull requests associated with each merge commit. This is
     // used in the next step to make sure we only find pull requests with a
     // merge commit that contain 1 merged commit.
     const mergeCommitCount: Record<string, number> = {};
     for (const commit of commits) {
-      for (const pr of readablePullRequests(commit)) {
+      for (const pr of commit.associatedPullRequests.nodes) {
         if (pr.mergeCommit?.oid) {
           mergeCommitCount[pr.mergeCommit.oid] ??= 0;
           mergeCommitCount[pr.mergeCommit.oid]++;
@@ -362,21 +360,23 @@ export class GitHub implements Scm {
             }
           : undefined,
       };
-      const pullRequests = readablePullRequests(graphCommit);
-      const mergePullRequest = pullRequests.find(pr => {
-        return (
-          // Only match the pull request with a merge commit if there is a
-          // single merged commit in the PR. This means merge commits and squash
-          // merges will be matched, but rebase merged PRs will only be matched
-          // if they contain a single commit. This is so PRs that are rebased
-          // and merged will have ßSfiles backfilled from each commit instead of
-          // the whole PR.
-          pr.mergeCommit &&
-          pr.mergeCommit.oid === graphCommit.sha &&
-          mergeCommitCount[pr.mergeCommit.oid] === 1
-        );
-      });
-      const pullRequest = mergePullRequest || pullRequests[0];
+      const mergePullRequest = graphCommit.associatedPullRequests.nodes.find(
+        pr => {
+          return (
+            // Only match the pull request with a merge commit if there is a
+            // single merged commit in the PR. This means merge commits and squash
+            // merges will be matched, but rebase merged PRs will only be matched
+            // if they contain a single commit. This is so PRs that are rebased
+            // and merged will have ßSfiles backfilled from each commit instead of
+            // the whole PR.
+            pr.mergeCommit &&
+            pr.mergeCommit.oid === graphCommit.sha &&
+            mergeCommitCount[pr.mergeCommit.oid] === 1
+          );
+        }
+      );
+      const pullRequest =
+        mergePullRequest || graphCommit.associatedPullRequests.nodes[0];
       if (pullRequest) {
         commit.pullRequest = {
           sha: commit.sha,
