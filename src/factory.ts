@@ -34,6 +34,7 @@ import {KRMBlueprint} from './strategies/krm-blueprint';
 import {Maven} from './strategies/maven';
 import {Node} from './strategies/node';
 import {NodeLibrarian} from './strategies/node-librarian';
+import {NuGet} from './strategies/nuget';
 import {OCaml} from './strategies/ocaml';
 import {PHP} from './strategies/php';
 import {PHPYoshi} from './strategies/php-yoshi';
@@ -98,6 +99,7 @@ const releasers: Record<string, ReleaseBuilder> = {
       ...options,
       versioningStrategy: new ServicePackVersioningStrategy(),
     }),
+  nuget: options => new NuGet(options),
   'krm-blueprint': options => new KRMBlueprint(options),
   node: options => new Node(options),
   'node-librarian': options => new NodeLibrarian(options),
