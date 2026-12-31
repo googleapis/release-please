@@ -291,3 +291,18 @@ configuration.
   ]
 }
 ```
+
+A filter expression selects an entry in an array of tables. For example, to
+update your own package's version in a `uv.lock` file:
+
+```json
+{
+  "extra-files": [
+    {
+      "type": "toml",
+      "path": "uv.lock",
+      "jsonpath": "$.package[?(@.name=='my-package')].version"
+    }
+  ]
+}
+```
