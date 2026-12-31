@@ -51,10 +51,10 @@ export class GenericToml implements Updater {
     }
 
     // Match against plain values, so that a filter such as
-    // `$.package[?(@.name=='foo')].version` compares strings. Both trees have
-    // the same shape, so the pointers also lead to the tagged values. Fall back
-    // to the tagged values for paths written against them, such as
-    // `@.name.value`.
+    // `$.package[?(@.name=='foo')].version` compares strings. The tagged parse
+    // only wraps values in place, so both parses have the same keys and array
+    // indices and a pointer leads to the same entry in each. Fall back to the
+    // tagged parse for paths written against it, such as `@.name.value`.
     let pointers = this.findPointers(plainData);
     if (pointers.length === 0) {
       pointers = this.findPointers(data);
