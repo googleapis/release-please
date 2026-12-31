@@ -197,6 +197,7 @@ interface ReleaserConfigJson {
   'extra-files'?: ExtraFile[];
   'version-file'?: string;
   'snapshot-label'?: string; // Java-only
+  'snooze-label'?: string;
   'skip-snapshot'?: boolean; // Java-only
   'initial-version'?: string;
   'exclude-paths'?: string[]; // manifest-only
@@ -215,6 +216,7 @@ export interface ManifestOptions {
   labels?: string[];
   releaseLabels?: string[];
   snapshotLabels?: string[];
+  snoozeLabel?: string;
   skipLabeling?: boolean;
   sequentialCalls?: boolean;
   ignorePullRequestOverrides?: boolean;
@@ -331,6 +333,7 @@ export class Manifest {
   readonly ignorePullRequestOverrides: boolean;
   private releaseLabels: string[];
   private snapshotLabels: string[];
+  private snoozeLabel: string;
   readonly plugins: ManifestPlugin[];
   private _strategiesByPath?: Record<string, Strategy>;
   private _pathsByComponent?: Record<string, string[]>;
@@ -408,6 +411,7 @@ export class Manifest {
       manifestOptions?.ignorePullRequestOverrides || false;
     this.snapshotLabels =
       manifestOptions?.snapshotLabels || DEFAULT_SNAPSHOT_LABELS;
+    this.snoozeLabel = manifestOptions?.snoozeLabel || SNOOZE_LABEL;
     this.bootstrapSha = manifestOptions?.bootstrapSha;
     this.lastReleaseSha = manifestOptions?.lastReleaseSha;
     this.draft = manifestOptions?.draft;
@@ -1038,7 +1042,7 @@ export class Manifest {
     );
     for await (const closedPullRequest of closedGenerator) {
       if (
-        hasAllLabels([SNOOZE_LABEL], closedPullRequest.labels) &&
+        hasAllLabels([this.snoozeLabel], closedPullRequest.labels) &&
         BranchName.parse(closedPullRequest.headBranchName, this.logger)
       ) {
         const body = await this.pullRequestOverflowHandler.parseOverflow(
@@ -1146,7 +1150,7 @@ export class Manifest {
       pullRequest
     );
     // TODO: consider leaving the snooze label
-    await this.github.removeIssueLabels([SNOOZE_LABEL], snoozed.number);
+    await this.github.removeIssueLabels([this.snoozeLabel], snoozed.number);
     return updatedPullRequest;
   }
 
@@ -1491,6 +1495,7 @@ async function parseConfig(
   const configLabel = config['label'];
   const configReleaseLabel = config['release-label'];
   const configSnapshotLabel = config['snapshot-label'];
+  const configSnoozeLabel = config['snooze-label'];
   const configExtraLabel = config['extra-label'];
   const manifestOptions = {
     bootstrapSha: config['bootstrap-sha'],
@@ -1504,6 +1509,7 @@ async function parseConfig(
     labels: configLabel?.split(','),
     releaseLabels: configReleaseLabel?.split(','),
     snapshotLabels: configSnapshotLabel?.split(','),
+    snoozeLabel: configSnoozeLabel,
     extraLabels: configExtraLabel?.split(','),
     releaseSearchDepth: config['release-search-depth'],
     commitSearchDepth: config['commit-search-depth'],

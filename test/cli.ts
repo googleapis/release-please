@@ -493,6 +493,29 @@ describe('CLI', () => {
       sinon.assert.calledOnce(createReleasesStub);
     });
 
+    it('handles --snooze-label', async () => {
+      await parser.parseAsync(
+        'manifest-release --repo-url=googleapis/release-please-cli --label=foo,bar --snooze-label=custom:snooze'
+      );
+
+      sinon.assert.calledOnceWithExactly(gitHubCreateStub, {
+        owner: 'googleapis',
+        repo: 'release-please-cli',
+        token: undefined,
+        apiUrl: 'https://api.github.com',
+        graphqlUrl: 'https://api.github.com',
+      });
+      sinon.assert.calledOnceWithExactly(
+        fromManifestStub,
+        fakeGitHub,
+        'main',
+        DEFAULT_RELEASE_PLEASE_CONFIG,
+        DEFAULT_RELEASE_PLEASE_MANIFEST,
+        sinon.match({labels: ['foo', 'bar'], snoozeLabel: 'custom:snooze'})
+      );
+      sinon.assert.calledOnce(createReleasesStub);
+    });
+
     it('handles --draft', async () => {
       await parser.parseAsync(
         'manifest-release --repo-url=googleapis/release-please-cli --draft'
