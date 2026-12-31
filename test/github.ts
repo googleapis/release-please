@@ -606,6 +606,31 @@ describe('GitHub', () => {
       snapshot(commits!);
       req.done();
     });
+
+    it('skips associated pull requests that the token cannot read', async () => {
+      // GitHub returns null in place of a pull request the token cannot
+      // read, such as one in the upstream repository of a fork (#2110).
+      const graphql = JSON.parse(
+        readFileSync(
+          resolve(fixturesPath, 'commits-since-inaccessible-pull-request.json'),
+          'utf8'
+        )
+      );
+      req.post('/graphql').reply(200, {
+        data: graphql,
+      });
+      const generator = github.mergeCommitIterator('main');
+      const commits: Commit[] = [];
+      for await (const commit of generator) {
+        commits.push(commit);
+      }
+      expect(commits).lengthOf(2);
+      expect(commits[0].pullRequest).to.be.undefined;
+      expect(commits[0].files).to.be.undefined;
+      expect(commits[1].pullRequest?.number).to.eql(8);
+      expect(commits[1].files).to.eql(['README.md']);
+      req.done();
+    });
   });
 
   describe('getCommitFiles', () => {
