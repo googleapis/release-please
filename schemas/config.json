@@ -451,6 +451,10 @@
           "description": "Whether to ignore BEGIN_COMMIT_OVERRIDE and BEGIN_VERSION_OVERRIDE sections in the body of merged pull requests, so that commit messages and versions can only come from the commits themselves. Defaults to `false`.",
           "type": "boolean"
         },
+        "pull-request-release-comment": {
+          "description": "Comment the list of created releases on the merged release pull request. Set to `false` to skip the comment. Defaults to `true`.",
+          "type": "boolean"
+        },
         "label": {
           "description": "Comma-separated list of labels to add to newly opened pull request. These are used to identify release pull requests.",
           "type": "string"
@@ -481,6 +485,7 @@
     "commit-batch-size": true,
     "sequential-calls": true,
     "ignore-pull-request-overrides": true,
+    "pull-request-release-comment": true,
     "release-type": true,
     "bump-minor-pre-major": true,
     "bump-patch-for-minor-pre-major": true,

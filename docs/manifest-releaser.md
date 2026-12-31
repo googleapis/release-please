@@ -297,6 +297,11 @@ defaults (those are documented in comments)
   // absence defaults to false, causing override sections to be used.
   "ignore-pull-request-overrides": false,
 
+  // comment the list of created releases on the merged release pull request.
+  // setting this to false skips the comment.
+  // absence defaults to true, causing the comment to be posted.
+  "pull-request-release-comment": false,
+
 
   // per package configuration: at least one entry required.
   // the key is the relative path from the repo root to the folder that contains
