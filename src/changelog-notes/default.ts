@@ -88,17 +88,10 @@ export class DefaultChangelogNotes implements ChangelogNotes {
             context.repository
           )
         );
-      let subject = htmlEscape(commit.bareMessage);
-      // Append author info if enabled and author is available
-      if (options.includeCommitAuthors && commit.author) {
-        const authorDisplay = commit.author.username
-          ? `@${commit.author.username}`
-          : commit.author.name;
-        subject = `${subject} (${authorDisplay})`;
-      }
       return {
         body: '', // commit.body,
-        subject,
+        author: options.includeCommitAuthors ? commit.author : undefined,
+        subject: htmlEscape(commit.bareMessage),
         type: commit.type,
         scope: commit.scope,
         notes,
@@ -117,6 +110,27 @@ export class DefaultChangelogNotes implements ChangelogNotes {
         hash: commit.sha,
       };
     });
+
+    if (changelogCommits.some(commit => commit.author)) {
+      const transform = preset.writerOpts.transform;
+      preset.writerOpts.transform = (
+        commit: (typeof changelogCommits)[number],
+        writerContext: typeof context
+      ) => {
+        const transformed = transform(commit, writerContext);
+        if (transformed && commit.author) {
+          const author = commit.author;
+          // Preserve the full login as a native mention, matching GitHub's
+          // generated release notes. The preset would convert it to a Markdown
+          // link and truncate managed logins at _ and bot logins at [bot].
+          const authorDisplay = author.username
+            ? `@${author.username}`
+            : author.name;
+          transformed.subject += ` (${authorDisplay})`;
+        }
+        return transformed;
+      };
+    }
 
     return conventionalChangelogWriter
       .parseArray(changelogCommits, context, preset.writerOpts)

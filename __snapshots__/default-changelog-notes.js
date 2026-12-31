@@ -224,7 +224,7 @@ exports['DefaultChangelogNotes buildNotes with commit parsing should include com
 
 ### Features
 
-* some feature ([@testuser](https://github.com/testuser)) ([sha1](https://github.com/googleapis/java-asset/commit/sha1))
+* some feature (@testuser) ([sha1](https://github.com/googleapis/java-asset/commit/sha1))
 `
 
 exports['DefaultChangelogNotes buildNotes with commit parsing should include commit authors when enabled without username 1'] = `
