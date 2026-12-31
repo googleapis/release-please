@@ -35,6 +35,12 @@ import {RawContent} from '../../src/updaters/raw-content';
 import {CargoToml} from '../../src/updaters/rust/cargo-toml';
 import {parseCargoManifest} from '../../src/updaters/rust/common';
 import {ConfigurationError} from '../../src/errors';
+import {ReleasePleaseManifest} from '../../src/updaters/release-please-manifest';
+import {Rust} from '../../src/strategies/rust';
+import {VersioningStrategy} from '../../src/versioning-strategy';
+import {DefaultVersioningStrategy} from '../../src/versioning-strategies/default';
+import {AlwaysBumpMinor} from '../../src/versioning-strategies/always-bump-minor';
+import {PrereleaseVersioningStrategy} from '../../src/versioning-strategies/prerelease';
 import assert = require('assert');
 
 const sandbox = sinon.createSandbox();
@@ -311,6 +317,118 @@ describe('CargoWorkspace plugin', () => {
       assertHasUpdate(updates, 'packages/rustD/Cargo.toml', RawContent);
       assertHasUpdate(updates, 'packages/rustE/Cargo.toml', RawContent);
       snapshot(dateSafe(rustCandidate!.pullRequest.body.toString()));
+    });
+    describe('versions of crates bumped only through a dependency', () => {
+      // pkgA is released, pkgB depends on pkgA and pkgC depends on pkgB
+      async function bumpDependents(
+        currentVersion: string,
+        releasedVersion: string,
+        versioningStrategies: Record<string, VersioningStrategy>
+      ): Promise<Record<string, string>> {
+        const crate = (name: string, dependency?: string) =>
+          `[package]\nname = "${name}"\nversion = "${currentVersion}"\n` +
+          (dependency
+            ? `\n[dependencies]\n${dependency} = { version = "${currentVersion}", path = "../${dependency}" }\n`
+            : '');
+        stubFilesFromFixtures({
+          sandbox,
+          github,
+          fixturePath: fixturesPath,
+          files: [],
+          flatten: false,
+          targetBranch: 'main',
+          inlineFiles: [
+            ['Cargo.toml', '[workspace]\nmembers = ["packages/*"]'],
+            ['packages/rustA/Cargo.toml', crate('pkgA')],
+            ['packages/rustB/Cargo.toml', crate('pkgB', 'pkgA')],
+            ['packages/rustC/Cargo.toml', crate('pkgC', 'pkgB')],
+          ],
+        });
+        sandbox
+          .stub(github, 'findFilesByGlobAndRef')
+          .withArgs('packages/*', 'main')
+          .resolves(['packages/rustA', 'packages/rustB', 'packages/rustC']);
+
+        const strategies: Record<string, Rust> = {};
+        for (const path in versioningStrategies) {
+          strategies[path] = new Rust({
+            github,
+            targetBranch: 'main',
+            path,
+            versioningStrategy: versioningStrategies[path],
+          });
+        }
+        await plugin.preconfigure(strategies, {}, {});
+        const newCandidates = await plugin.run([
+          buildMockCandidatePullRequest(
+            'packages/rustA',
+            'rust',
+            releasedVersion,
+            {component: 'pkgA'}
+          ),
+        ]);
+        expect(newCandidates).lengthOf(1);
+
+        const updates = newCandidates[0].pullRequest.updates;
+        const manifestUpdater = assertHasUpdate(
+          updates,
+          '.release-please-manifest.json',
+          ReleasePleaseManifest
+        ).updater as ReleasePleaseManifest;
+        const versions: Record<string, string> = {};
+        for (const path of ['packages/rustB', 'packages/rustC']) {
+          const {updater} = assertHasUpdate(
+            updates,
+            `${path}/Cargo.toml`,
+            RawContent
+          );
+          const version = parseCargoManifest(updater.updateContent('')).package
+            ?.version as string;
+          expect(manifestUpdater.versionsMap?.get(path)?.toString()).to.eql(
+            version
+          );
+          versions[path] = version;
+        }
+        return versions;
+      }
+
+      it('increments the prerelease number with the prerelease strategy', async () => {
+        const versioningStrategy = new PrereleaseVersioningStrategy({
+          prerelease: true,
+          prereleaseType: 'beta',
+        });
+        const versions = await bumpDependents('1.0.0-beta.0', '1.0.0-beta.1', {
+          'packages/rustA': versioningStrategy,
+          'packages/rustB': versioningStrategy,
+          'packages/rustC': versioningStrategy,
+        });
+        expect(versions).to.eql({
+          'packages/rustB': '1.0.0-beta.1',
+          'packages/rustC': '1.0.0-beta.1',
+        });
+      });
+
+      it('uses the strategy configured for each crate', async () => {
+        const versions = await bumpDependents('1.0.0', '1.0.1', {
+          'packages/rustA': new DefaultVersioningStrategy(),
+          'packages/rustB': new AlwaysBumpMinor(),
+          'packages/rustC': new DefaultVersioningStrategy(),
+        });
+        expect(versions).to.eql({
+          'packages/rustB': '1.1.0',
+          'packages/rustC': '1.0.1',
+        });
+      });
+
+      it('bumps the patch version of crates without a strategy', async () => {
+        const versions = await bumpDependents('1.0.0', '1.0.1', {
+          'packages/rustA': new DefaultVersioningStrategy(),
+        });
+        expect(versions).to.eql({
+          'packages/rustB': '1.0.1',
+          'packages/rustC': '1.0.1',
+        });
+      });
     });
     it('can skip merging rust packages', async () => {
       // This is the same setup as 'walks dependency tree and updates previously untouched packages'
