@@ -571,8 +571,9 @@ fields, set `"updatePeerDependencies"` to `true` in your manifest plugin config.
 The `cargo-workspace` plugin operates similarly to the `node-workspace` plugin,
 but on a Cargo workspace. It also builds a dependency graph of all packages in a
 workspace, and updates any packages that were directly bumped by release-please,
-or that should be patch-bumped because one of their transitive dependencies was
-bumped. The cargo lockfile is also updated.
+or that should be bumped because one of their transitive dependencies was
+bumped. The version of such a package comes from its configured versioning
+strategy, which is a patch bump by default. The cargo lockfile is also updated.
 
 Note: when the Rust releaser is used standalone (with the `release-pr` /
 `github-release` commands), it also tries to update monorepo dependencies, but
