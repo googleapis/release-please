@@ -14,6 +14,7 @@
 
 import {readFileSync} from 'fs';
 import {resolve} from 'path';
+import {expect} from 'chai';
 import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {PythonFileWithVersion} from '../../src/updaters/python/python-file-with-version';
@@ -33,6 +34,15 @@ describe('version.py', () => {
       });
       const newContent = version.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('updates dotted prerelease version in version.py', async () => {
+      const oldContent = "__version__ = '1.2.4-beta.1'\n";
+      const version = new PythonFileWithVersion({
+        version: Version.parse('1.2.4-beta.2'),
+      });
+      expect(version.updateContent(oldContent)).to.equal(
+        "__version__ = '1.2.4-beta.2'\n"
+      );
     });
     it('updates long patch versions in version.py', async () => {
       const oldContent = readFileSync(

@@ -25,12 +25,14 @@ export class MetadataVersion extends DefaultUpdater {
    * @returns {string} The updated content
    */
   updateContent(content: string, logger: Logger = defaultLogger): string {
-    const oldVersion = content.match(/version: [0-9]+\.[0-9]+\.[0-9]+(-\w+)?/);
+    const oldVersion = content.match(
+      /version: [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/
+    );
     if (oldVersion) {
       logger.info(`updating from ${oldVersion} to v${this.version}`);
     }
     return content.replace(
-      /version: [0-9]+\.[0-9]+\.[0-9]+(-\w+)?/g,
+      /version: [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/g,
       `version: ${this.version}`
     );
   }
