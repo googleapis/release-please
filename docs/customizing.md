@@ -156,7 +156,9 @@ configuration.
 For most release strategies, you can provide additional files to update
 using the [Generic](/src/updaters/generic.ts) updater. You can specify
 a comma separated list of file paths with the `--extra-files` CLI option
-or the `extra-files` option in the manifest configuration.
+or the `extra-files` option in the manifest configuration. The
+CLI option also accepts the same value as the manifest option, written as a JSON
+array.
 
 ```json
 {

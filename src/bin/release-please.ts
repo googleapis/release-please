@@ -15,10 +15,16 @@
 // limitations under the License.
 
 import {coerceOption} from '../util/coerce-option';
+import {parseExtraFiles} from '../util/parse-extra-files';
 import * as yargs from 'yargs';
 import {GitHub} from '../github';
 import {GH_API_URL, GH_GRAPHQL_URL} from '../github-api';
-import {Manifest, ManifestOptions, ROOT_PROJECT_PATH} from '../manifest';
+import {
+  ExtraFile,
+  Manifest,
+  ManifestOptions,
+  ROOT_PROJECT_PATH,
+} from '../manifest';
 import {ChangelogSection, buildChangelogSections} from '../changelog-notes';
 import {logger, setLogger, CheckpointLogger} from '../util/logger';
 import {
@@ -114,7 +120,7 @@ interface PullRequestStrategyArgs {
   // for Ruby: TODO refactor to find version.rb like Python finds version.py
   // and then remove this property
   versionFile?: string;
-  extraFiles?: string[];
+  extraFiles?: ExtraFile[];
 }
 
 interface TaggingArgs {
@@ -313,7 +319,7 @@ function pullRequestStrategyOptions(yargs: yargs.Argv): yargs.Argv {
       type: 'string',
       coerce(arg?: string) {
         if (arg) {
-          return arg.split(',');
+          return parseExtraFiles(arg);
         }
         return arg;
       },
