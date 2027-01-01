@@ -24,6 +24,38 @@ const fixturesPath = './test/updaters/fixtures';
 
 describe('GenericJson', () => {
   describe('updateContent', () => {
+    it('preserves response code order and number spelling outside the path', () => {
+      const content = [
+        '{',
+        '  "info": {"version": "1.2.3"},',
+        '  "responses": {"404": 0.0, "200": 1e2},',
+        '  "~": {"info": {"version": "1.2.3"}}',
+        '}',
+        '',
+      ].join('\r\n');
+      const updater = new GenericJson('$.info.version', Version.parse('2.3.4'));
+      expect(updater.updateContent(content)).to.equal(
+        content.replace('1.2.3', '2.3.4')
+      );
+    });
+    it('updates multiple strings in an array without reformatting it', () => {
+      const content =
+        '[{"a/b~c":"v1.2.3"},{"a/b~c":"v10.20.30"},{"x":"v1.2.3"}]';
+      const updater = new GenericJson("$[*]['a/b~c']", Version.parse('2.3.4'));
+      expect(updater.updateContent(content)).to.equal(
+        '[{"a/b~c":"v2.3.4"},{"a/b~c":"v2.3.4"},{"x":"v1.2.3"}]'
+      );
+    });
+    it('leaves an unmatched file byte-for-byte intact', () => {
+      const content = '{"404": 0.0, "200": 1e2}';
+      const updater = new GenericJson('$.version', Version.parse('2.3.4'));
+      expect(updater.updateContent(content)).to.equal(content);
+    });
+    it('can update a version at the root of a JSON file', () => {
+      const updater = new GenericJson('$', Version.parse('2.3.4'));
+      expect(updater.updateContent('"1.2.3"\n')).to.equal('"2.3.4"\n');
+    });
+
     it('updates matching entry', async () => {
       const oldContent = readFileSync(
         resolve(fixturesPath, './esy.json'),

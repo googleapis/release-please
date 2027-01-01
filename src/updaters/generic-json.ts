@@ -14,8 +14,8 @@
 
 import {Updater} from '../update';
 import {Version} from '../version';
+import {visit} from 'jsonc-parser';
 import {JSONPath} from 'jsonpath-plus';
-import {jsonStringify} from '../util/json-stringify';
 import {logger as defaultLogger, Logger} from '../util/logger';
 
 const VERSION_REGEX =
@@ -36,6 +36,9 @@ export class GenericJson implements Updater {
    */
   updateContent(content: string, logger: Logger = defaultLogger): string {
     const data = JSON.parse(content);
+    // Match by parent and key. JSONPath expressions can select the same string
+    // in different objects, and not all JSON keys round-trip through JSONPath.
+    const replacements = new Map<object | null, Map<string, string>>();
     JSONPath({
       resultType: 'all',
       path: this.jsonpath,
@@ -49,12 +52,36 @@ export class GenericJson implements Updater {
           logger.warn(`No version found in ${this.jsonpath}. Skipping.`);
           return payload;
         }
-        payload.parent[payload.parentProperty] = payload.parent[
-          payload.parentProperty
-        ].replace(VERSION_REGEX, this.version.toString());
+        const fields = replacements.get(payload.parent) ?? new Map();
+        fields.set(
+          String(payload.parentProperty),
+          JSON.stringify(
+            payload.value.replace(VERSION_REGEX, this.version.toString())
+          )
+        );
+        replacements.set(payload.parent, fields);
         return payload;
       },
     });
-    return jsonStringify(data, content);
+    if (!replacements.size) return content;
+
+    // Edit only the selected string tokens. Re-serializing the whole document
+    // sorts integer keys and changes the spelling of unrelated numbers.
+    let result = '';
+    let cursor = 0;
+    visit(content, {
+      onLiteralValue(value, offset, length, _line, _column, getPath) {
+        if (typeof value !== 'string') return;
+        const path = getPath();
+        const key = path.pop() ?? null;
+        const parent =
+          key === null ? null : path.reduce((node, part) => node?.[part], data);
+        const replacement = replacements.get(parent)?.get(String(key));
+        if (replacement === undefined) return;
+        result += content.slice(cursor, offset) + replacement;
+        cursor = offset + length;
+      },
+    });
+    return result + content.slice(cursor);
   }
 }
