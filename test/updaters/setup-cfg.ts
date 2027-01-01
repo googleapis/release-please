@@ -14,6 +14,7 @@
 
 import {readFileSync} from 'fs';
 import {resolve} from 'path';
+import {expect} from 'chai';
 import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {SetupCfg} from '../../src/updaters/python/setup-cfg';
@@ -44,6 +45,15 @@ describe('setup.cfg', () => {
       });
       const newContent = version.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('updates dotted prerelease version in setup.cfg', async () => {
+      const oldContent = 'version = 1.2.4-beta.1\n';
+      const version = new SetupCfg({
+        version: Version.parse('1.2.4-beta.2'),
+      });
+      expect(version.updateContent(oldContent)).to.equal(
+        'version = 1.2.4-beta.2\n'
+      );
     });
   });
 });

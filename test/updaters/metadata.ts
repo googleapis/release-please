@@ -14,6 +14,7 @@
 
 import {readFileSync} from 'fs';
 import {resolve} from 'path';
+import {expect} from 'chai';
 import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {MetadataVersion} from '../../src/updaters/terraform/metadata-version';
@@ -33,6 +34,15 @@ describe('metadata.yaml', () => {
       });
       const newContent = version.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('updates dotted prerelease version in metadata.yaml', async () => {
+      const oldContent = 'spec:\n  info:\n    version: 1.2.4-beta.1\n';
+      const version = new MetadataVersion({
+        version: Version.parse('1.2.4-beta.2'),
+      });
+      expect(version.updateContent(oldContent)).to.equal(
+        'spec:\n  info:\n    version: 1.2.4-beta.2\n'
+      );
     });
   });
 });

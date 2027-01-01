@@ -14,6 +14,7 @@
 
 import {readFileSync} from 'fs';
 import {resolve} from 'path';
+import {expect} from 'chai';
 import * as snapshot from 'snap-shot-it';
 import {describe, it} from 'mocha';
 import {ModuleVersion} from '../../src/updaters/terraform/module-version';
@@ -33,6 +34,15 @@ describe('versions.tf', () => {
       });
       const newContent = version.updateContent(oldContent);
       snapshot(newContent);
+    });
+    it('updates dotted prerelease version in versions.tf', async () => {
+      const oldContent = 'module_name = "foo/bar/baz/v1.2.4-beta.1"\n';
+      const version = new ModuleVersion({
+        version: Version.parse('1.2.4-beta.2'),
+      });
+      expect(version.updateContent(oldContent)).to.equal(
+        'module_name = "foo/bar/baz/v1.2.4-beta.2"\n'
+      );
     });
   });
 });

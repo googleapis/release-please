@@ -25,12 +25,14 @@ export class ModuleVersion extends DefaultUpdater {
    * @returns {string} The updated content
    */
   updateContent(content: string, logger: Logger = defaultLogger): string {
-    const oldVersion = content.match(/v[0-9]+\.[0-9]+\.[0-9]+(-\w+)?/);
+    const oldVersion = content.match(
+      /v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/
+    );
     if (oldVersion) {
       logger.info(`updating from ${oldVersion} to v${this.version}`);
     }
     return content.replace(
-      /v[0-9]+\.[0-9]+\.[0-9]+(-\w+)?/g,
+      /v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/g,
       `v${this.version}`
     );
   }
