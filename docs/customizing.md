@@ -78,7 +78,57 @@ release notes appear.
 ### Adding additional changelog types
 
 To add a new changelog type, create a new class that implements the
-[`ChangelogNotes` interface](/src/changelog-notes.ts).
+[`ChangelogNotes` interface](/src/changelog-notes.ts), then register it under a
+name with `registerChangelogNotes` and use that name as the `changelog-type`.
+
+A registration only exists in the process that makes it, so a custom type has to
+be run from your own script that uses release-please as a library. The
+`release-please` CLI does not load local files, so a class that sits in your
+repository is not picked up by naming it in `release-please-config.json`.
+
+```typescript
+import {
+  BuildNotesOptions,
+  ChangelogNotes,
+  ConventionalCommit,
+  GitHub,
+  Manifest,
+  registerChangelogNotes,
+} from 'release-please';
+
+class FlatChangelogNotes implements ChangelogNotes {
+  async buildNotes(
+    commits: ConventionalCommit[],
+    options: BuildNotesOptions
+  ): Promise<string> {
+    const lines = commits.map(commit => `* ${commit.bareMessage}`);
+    return `## ${options.version}\n\n${lines.join('\n')}`;
+  }
+}
+
+registerChangelogNotes('flat', () => new FlatChangelogNotes());
+
+async function main() {
+  const github = await GitHub.create({
+    owner: 'my-org',
+    repo: 'my-repo',
+    token: process.env.GITHUB_TOKEN,
+  });
+  // reads release-please-config.json, where "changelog-type" is "flat"
+  const manifest = await Manifest.fromManifest(
+    github,
+    github.repository.defaultBranch
+  );
+  await manifest.createReleases();
+  await manifest.createPullRequests();
+}
+
+main();
+```
+
+Start the notes with a `##` heading followed by the version. Release Please
+reads the version back from that heading after the release pull request is
+merged, and does not create the release if it cannot find one.
 
 ## Pull Requests
 
