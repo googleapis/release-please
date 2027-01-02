@@ -384,28 +384,17 @@ export class GitHub implements Scm {
           files: (pullRequest.files?.nodes || []).map(node => node.path),
         };
       }
-      if (mergePullRequest) {
-        if (
-          mergePullRequest.files?.pageInfo?.hasNextPage &&
-          options.backfillFiles
-        ) {
-          this.logger.info(
-            `PR #${mergePullRequest.number} has many files, backfilling`
-          );
-          commit.files = await this.getCommitFiles(graphCommit.sha);
-        } else {
-          // We cannot directly fetch files on commits via graphql, only provide file
-          // information for commits with associated pull requests
-          commit.files = (mergePullRequest.files?.nodes || []).map(
-            node => node.path
-          );
-        }
-      } else if (options.backfillFiles) {
-        // In this case, there is no squashed merge commit. This could be a simple
-        // merge commit, a rebase merge commit, or a direct commit to the branch.
-        // Fallback to fetching the list of commits from the REST API. In the future
-        // we can perhaps lazy load these.
+      if (options.backfillFiles) {
+        // The files of the associated pull request can differ from the delta
+        // that actually landed (e.g. a squash merged after other changes were
+        // released), so always read the files of the landed commit.
         commit.files = await this.getCommitFiles(graphCommit.sha);
+      } else if (mergePullRequest) {
+        // We cannot directly fetch files on commits via graphql, only provide file
+        // information for commits with associated pull requests
+        commit.files = (mergePullRequest.files?.nodes || []).map(
+          node => node.path
+        );
       }
       commitData.push(commit);
     }

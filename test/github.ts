@@ -41,6 +41,7 @@ import {ReleasePleaseManifest} from '../src/updaters/release-please-manifest';
 import {HttpsProxyAgent} from 'https-proxy-agent';
 import {HttpProxyAgent} from 'http-proxy-agent';
 import {Commit} from '../src/commit';
+import {CommitSplit} from '../src/util/commit-split';
 import {mockReleaseData, MockPullRequestOverflowHandler} from './helpers';
 const fetch = require('node-fetch');
 
@@ -508,6 +509,10 @@ describe('GitHub', () => {
           '/repos/fake/fake/commits/c8f1498c92c323bfa8f5ffe84e0ade1c37e4ea6e'
         )
         .reply(200, {files: [{filename: 'ghi'}]});
+      for (const node of graphql.repository.ref.target.history.nodes) {
+        if (!node.associatedPullRequests.nodes.length) continue;
+        req.get(`/repos/fake/fake/commits/${node.sha}`).reply(200, {files: []});
+      }
       const targetBranch = 'main';
       const commitsSinceSha = await github.commitsSince(
         targetBranch,
@@ -537,7 +542,11 @@ describe('GitHub', () => {
         .get(
           '/repos/fake/fake/commits/e6daec403626c9987c7af0d97b34f324cd84320a'
         )
-        .reply(200, {files: [{filename: 'abc'}]});
+        .reply(200, {files: [{filename: 'abc'}]})
+        .get(
+          '/repos/fake/fake/commits/b29149f890e6f76ee31ed128585744d4c598924c'
+        )
+        .reply(200, {files: []});
       const targetBranch = 'main';
       const commitsSinceSha = await github.commitsSince(
         targetBranch,
@@ -550,6 +559,63 @@ describe('GitHub', () => {
       expect(commitsSinceSha.length).to.eql(1);
       snapshot(commitsSinceSha);
       req.done();
+    });
+
+    describe('stale pull request files', () => {
+      const stalePrCases = [
+        {
+          name: 'more PR files than landed files',
+          prFiles: ['A/x', 'B/y', 'C/z'],
+          landed: ['A/x'],
+          components: ['A'],
+        },
+        {
+          name: 'equal counts but different paths',
+          prFiles: ['B/x'],
+          landed: ['A/x'],
+          components: ['A'],
+        },
+        {
+          name: 'landed commit is empty',
+          prFiles: ['B/x'],
+          landed: [] as string[],
+          components: [] as string[],
+        },
+      ];
+      for (const testCase of stalePrCases) {
+        it(`attributes components from the landed commit: ${testCase.name}`, async () => {
+          const graphql = JSON.parse(
+            readFileSync(resolve(fixturesPath, 'commits-since.json'), 'utf8')
+          );
+          const history = graphql.repository.ref.target.history;
+          history.nodes = history.nodes.slice(0, 2);
+          const node = history.nodes[0];
+          node.associatedPullRequests.nodes[0].files.nodes =
+            testCase.prFiles.map(path => ({path}));
+          req
+            .post('/graphql')
+            .reply(200, {data: graphql})
+            .get(`/repos/fake/fake/commits/${node.sha}`)
+            .reply(200, {files: testCase.landed.map(filename => ({filename}))})
+            .get(
+              '/repos/fake/fake/commits/b29149f890e6f76ee31ed128585744d4c598924c'
+            )
+            .reply(200, {files: [{filename: 'def'}]});
+          const commits = await github.commitsSince(
+            'main',
+            commit => commit.sha === 'b29149f890e6f76ee31ed128585744d4c598924c',
+            {backfillFiles: true}
+          );
+          expect(commits[0].files).to.eql(testCase.landed);
+          expect(commits[0].pullRequest?.files).to.eql(testCase.prFiles);
+          const split = new CommitSplit({
+            packagePaths: ['A', 'B', 'C'],
+            includeEmpty: false,
+          }).split([commits[0]]);
+          expect(Object.keys(split)).to.eql(testCase.components);
+          req.done();
+        });
+      }
     });
 
     it('backfills commit files for pull requests rebased and merged', async () => {
@@ -568,7 +634,11 @@ describe('GitHub', () => {
         .get(
           '/repos/fake/fake/commits/27d7d7232e2e312d1380e906984f0823f5decf61'
         )
-        .reply(200, {files: [{filename: 'def'}]});
+        .reply(200, {files: [{filename: 'def'}]})
+        .get(
+          '/repos/fake/fake/commits/2b4e0b3be2e231cd87cc44c411bd8f84b4587ab5'
+        )
+        .reply(200, {files: []});
       const targetBranch = 'main';
       const commitsSinceSha = await github.commitsSince(
         targetBranch,
