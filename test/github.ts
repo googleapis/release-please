@@ -41,6 +41,7 @@ import {ReleasePleaseManifest} from '../src/updaters/release-please-manifest';
 import {HttpsProxyAgent} from 'https-proxy-agent';
 import {HttpProxyAgent} from 'http-proxy-agent';
 import {Commit} from '../src/commit';
+import {CommitSplit} from '../src/util/commit-split';
 import {mockReleaseData, MockPullRequestOverflowHandler} from './helpers';
 const fetch = require('node-fetch');
 
@@ -560,36 +561,61 @@ describe('GitHub', () => {
       req.done();
     });
 
-    it('backfills commit files from the landed commit instead of the PR files', async () => {
-      const graphql = JSON.parse(
-        readFileSync(resolve(fixturesPath, 'commits-since.json'), 'utf8')
-      );
-      const history = graphql.repository.ref.target.history;
-      history.nodes = history.nodes.slice(0, 2);
-      const node = history.nodes[0];
-      node.associatedPullRequests.nodes[0].files.nodes = [
-        {path: 'A/x'},
-        {path: 'B/y'},
+    describe('stale pull request files', () => {
+      const stalePrCases = [
+        {
+          name: 'more PR files than landed files',
+          prFiles: ['A/x', 'B/y', 'C/z'],
+          landed: ['A/x'],
+          components: ['A'],
+        },
+        {
+          name: 'equal counts but different paths',
+          prFiles: ['B/x'],
+          landed: ['A/x'],
+          components: ['A'],
+        },
+        {
+          name: 'landed commit is empty',
+          prFiles: ['B/x'],
+          landed: [] as string[],
+          components: [] as string[],
+        },
       ];
-      req
-        .post('/graphql')
-        .reply(200, {
-          data: graphql,
-        })
-        .get(`/repos/fake/fake/commits/${node.sha}`)
-        .reply(200, {files: [{filename: 'A/x'}]})
-        .get(
-          '/repos/fake/fake/commits/b29149f890e6f76ee31ed128585744d4c598924c'
-        )
-        .reply(200, {files: [{filename: 'def'}]});
-      const commits = await github.commitsSince(
-        'main',
-        commit => commit.sha === 'b29149f890e6f76ee31ed128585744d4c598924c',
-        {backfillFiles: true}
-      );
-      expect(commits[0].files).to.eql(['A/x']);
-      expect(commits[0].pullRequest?.files).to.eql(['A/x', 'B/y']);
-      req.done();
+      for (const testCase of stalePrCases) {
+        it(`attributes components from the landed commit: ${testCase.name}`, async () => {
+          const graphql = JSON.parse(
+            readFileSync(resolve(fixturesPath, 'commits-since.json'), 'utf8')
+          );
+          const history = graphql.repository.ref.target.history;
+          history.nodes = history.nodes.slice(0, 2);
+          const node = history.nodes[0];
+          node.associatedPullRequests.nodes[0].files.nodes =
+            testCase.prFiles.map(path => ({path}));
+          req
+            .post('/graphql')
+            .reply(200, {data: graphql})
+            .get(`/repos/fake/fake/commits/${node.sha}`)
+            .reply(200, {files: testCase.landed.map(filename => ({filename}))})
+            .get(
+              '/repos/fake/fake/commits/b29149f890e6f76ee31ed128585744d4c598924c'
+            )
+            .reply(200, {files: [{filename: 'def'}]});
+          const commits = await github.commitsSince(
+            'main',
+            commit => commit.sha === 'b29149f890e6f76ee31ed128585744d4c598924c',
+            {backfillFiles: true}
+          );
+          expect(commits[0].files).to.eql(testCase.landed);
+          expect(commits[0].pullRequest?.files).to.eql(testCase.prFiles);
+          const split = new CommitSplit({
+            packagePaths: ['A', 'B', 'C'],
+            includeEmpty: false,
+          }).split([commits[0]]);
+          expect(Object.keys(split)).to.eql(testCase.components);
+          req.done();
+        });
+      }
     });
 
     it('backfills commit files for pull requests rebased and merged', async () => {
